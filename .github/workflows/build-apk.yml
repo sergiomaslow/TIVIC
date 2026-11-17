@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Organizar proyecto y preparar TIVIC
+      - name: 3. Organizar proyecto, redimensionar icono y diagnosticar audio
         run: |
           mkdir -p app/src/main/java/mx/carrusel/sonoro
           mkdir -p app/src/main/res/values
@@ -27,7 +27,6 @@ jobs:
           mkdir -p app/src/main/res/xml
           mkdir -p app/src/main/res/layout
           mkdir -p app/src/main/res/mipmap-xxxhdpi
-          mkdir -p app/src/main/res/mipmap-anydpi-v26
 
           mv *.kt app/src/main/java/mx/carrusel/sonoro/ 2>/dev/null || true
           mv AndroidManifest.xml app/src/main/ 2>/dev/null || true
@@ -38,16 +37,26 @@ jobs:
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
           mv *.xml app/src/main/res/drawable/ 2>/dev/null || true
 
-          # Quitar el filtro estricto IS_MUSIC en Library.kt para que lea todas tus canciones
-          sed -i 's/"\${MediaStore.Audio.Media.IS_MUSIC} != 0"/"\${MediaStore.Audio.Media.DURATION} >= 5000"/g' app/src/main/java/mx/carrusel/sonoro/Library.kt
-
-          # Copiar image_tivic.jpg como icono de la app
+          # Redimensionar image_tivic.jpg a 512x512 PNG para evitar errores de memoria en el launcher
           if [ -f image_tivic.jpg ]; then
-            cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
-            mv image_tivic.jpg app/src/main/res/drawable/image_tivic.jpg
+            python3 -c "from PIL import Image; img = Image.open('image_tivic.jpg').convert('RGBA').resize((512, 512)); img.save('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')"
+            cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png app/src/main/res/drawable/image_tivic.png
           fi
 
-          printf '<?xml version="1.0" encoding="utf-8"?>\n<adaptive-icon xmlns:android="http://android.com">\n    <background android:drawable="@android:color/black"/>\n    <foreground>\n        <inset android:drawable="@drawable/image_tivic" android:inset="16%%" />\n    </foreground>\n</adaptive-icon>\n' > app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml
+          # Inyectar diagnostico si 0 canciones son encontradas en Library.kt
+          python3 - << 'PY'
+          with open("app/src/main/java/mx/carrusel/sonoro/Library.kt", "r") as f:
+              code = f.read()
+
+          old = "songs = found"
+          new = """if (found.isEmpty()) {
+                      found.add(Song(-1L, "Sin canciones detectadas (SDK ${Build.VERSION.SDK_INT})", "Toca aqui o revisa carpeta Musica/Descargas", "Diagnostico TIVIC", 0L, "Sistema", Uri.EMPTY))
+                  }
+                  songs = found"""
+          code = code.replace(old, new)
+          with open("app/src/main/java/mx/carrusel/sonoro/Library.kt", "w") as f:
+              f.write(code)
+          PY
 
           if [ ! -f settings.gradle.kts ]; then
             printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
@@ -66,3 +75,4 @@ jobs:
         with:
           name: TIVIC-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
