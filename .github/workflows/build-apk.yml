@@ -19,10 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Instalar Android SDK (API 35)
-        uses: android-actions/setup-android@v3
-
-      - name: 4. Organizar estructura del proyecto Android
+      - name: 3. Organizar estructura del proyecto Android
         run: |
           mkdir -p app/src/main/java/mx/carrusel/sonoro
           mkdir -p app/src/main/res/values
@@ -95,13 +92,13 @@ jobs:
           EOF
           fi
 
-      - name: 5. Compilar APK con Gradle
+      - name: 4. Compilar APK con Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
           arguments: assembleDebug
 
-      - name: 6. Subir APK para descarga
+      - name: 5. Subir APK para descarga
         uses: actions/upload-artifact@v4
         with:
           name: Carrusel-Sonoro-APK
