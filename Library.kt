@@ -2,35 +2,23 @@ package mx.carrusel.sonoro
 
 import android.content.ContentUris
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 
-data class Song(
-    val id: Long,
-    val title: String,
-    val artist: String,
-    val album: String,
-    val durationMs: Long,
-    val folder: String,
-    val uri: Uri,
-)
-
+data class Song(val id: Long, val title: String, val artist: String, val album: String, val durationMs: Long, val folder: String, val uri: Uri)
 data class Playlist(val name: String, val ids: List<Long>)
 
 object Store {
-    private fun prefs(ctx: Context) =
-        ctx.applicationContext.getSharedPreferences("carrusel", Context.MODE_PRIVATE)
-
-    fun excluded(ctx: Context): Set<String> =
-        prefs(ctx).getStringSet("excluded", emptySet()) ?: emptySet()
-
-    fun setExcluded(ctx: Context, set: Set<String>) {
-        prefs(ctx).edit().putStringSet("excluded", HashSet(set)).apply()
-    }
+    private fun prefs(ctx: Context) = ctx.applicationContext.getSharedPreferences("carrusel", Context.MODE_PRIVATE)
+    fun excluded(ctx: Context): Set<String> = prefs(ctx).getStringSet("excluded", emptySet()) ?: emptySet()
+    fun setExcluded(ctx: Context, set: Set<String>) { prefs(ctx).edit().putStringSet("excluded", HashSet(set)).apply() }
 
     fun playlists(ctx: Context): List<Playlist> {
         val out = ArrayList<Playlist>()
@@ -48,12 +36,10 @@ object Store {
     fun savePlaylists(ctx: Context, list: List<Playlist>) {
         val arr = JSONArray()
         for (p in list) {
-            val o = JSONObject()
-            o.put("name", p.name)
+            val o = JSONObject().put("name", p.name)
             val ids = JSONArray()
             for (id in p.ids) ids.put(id)
-            o.put("ids", ids)
-            arr.put(o)
+            arr.put(o.put("ids", ids))
         }
         prefs(ctx).edit().putString("playlists", arr.toString()).apply()
     }
@@ -74,9 +60,7 @@ object Store {
 
     fun setMeta(ctx: Context, id: Long, title: String, artist: String, album: String) {
         val o = try { JSONObject(prefs(ctx).getString("meta", "{}")) } catch (_: Exception) { JSONObject() }
-        val v = JSONObject()
-        v.put("t", title); v.put("a", artist); v.put("b", album)
-        o.put(id.toString(), v)
+        o.put(id.toString(), JSONObject().put("t", title).put("a", artist).put("b", album))
         prefs(ctx).edit().putString("meta", o.toString()).apply()
     }
 
@@ -87,13 +71,8 @@ object Store {
     }
 
     fun eqEnabled(ctx: Context): Boolean = prefs(ctx).getBoolean("eq_on", false)
-
-    fun eqLevels(ctx: Context): List<Int> =
-        (prefs(ctx).getString("eq_levels", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }
-
-    fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) {
-        prefs(ctx).edit().putBoolean("eq_on", on).putString("eq_levels", levels.joinToString(",")).apply()
-    }
+    fun eqLevels(ctx: Context): List<Int> = (prefs(ctx).getString("eq_levels", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }
+    fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) { prefs(ctx).edit().putBoolean("eq_on", on).putString("eq_levels", levels.joinToString(",")).apply() }
 }
 
 object Library {
@@ -103,11 +82,7 @@ object Library {
         private set
 
     fun byId(id: Long): Song? = songs.firstOrNull { it.id == id }
-
-    private fun clean(value: String?, fallback: String): String {
-        val v = value?.trim() ?: return fallback
-        return if (v.isEmpty() || v == "<unknown>") fallback else v
-    }
+    private fun clean(value: String?, fallback: String): String = value?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown>" } ?: fallback
 
     fun scan(ctx: Context): List<Song> {
         val app = ctx.applicationContext
@@ -119,6 +94,7 @@ object Library {
         val projection = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.ALBUM, MediaStore.Audio.Media.DURATION, pathCol)
         val found = ArrayList<Song>()
         val counts = LinkedHashMap<String, Int>()
+
         try {
             app.contentResolver.query(collection, projection, null, null, "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC")?.use { c ->
                 val iId = c.getColumnIndexOrThrow(MediaStore.Audio.Media._ID)
@@ -136,13 +112,53 @@ object Library {
                     counts[folder] = (counts[folder] ?: 0) + 1
                     if (folder in excluded) continue
                     val o = meta[id]
-                    val title = o?.first ?: clean(c.getString(iTitle), "Sin título")
-                    val artist = o?.second ?: clean(c.getString(iArtist), "Artista desconocido")
-                    val album = o?.third ?: clean(c.getString(iAlbum), "Álbum desconocido")
-                    found.add(Song(id, title, artist, album, dur, folder, ContentUris.withAppendedId(collection, id)))
+                    found.add(Song(id, o?.first ?: clean(c.getString(iTitle), "Sin título"), o?.second ?: clean(c.getString(iArtist), "Artista desconocido"), o?.third ?: clean(c.getString(iAlbum), "Álbum desconocido"), dur, folder, ContentUris.withAppendedId(collection, id)))
                 }
             }
         } catch (_: Exception) {}
+
+        val exts = setOf("mp3", "m4a", "flac", "wav", "ogg", "aac", "opus")
+        val seenTitles = found.map { it.title.lowercase() }.toHashSet()
+        val seenPaths = HashSet<String>()
+        val paths = ArrayList<String>()
+
+        fun walk(d: File, depth: Int) {
+            if (depth > 5 || !d.exists() || !d.canRead() || d.name == "Android") return
+            d.listFiles()?.forEach { f ->
+                if (f.isDirectory) walk(f, depth + 1)
+                else if (f.isFile && f.extension.lowercase() in exts && f.length() > 30_000 && seenPaths.add(f.absolutePath)) {
+                    paths.add(f.absolutePath)
+                    val folder = f.parentFile?.name?.removePrefix(".") ?: "Música"
+                    var title = f.nameWithoutExtension
+                    var artist = "Artista desconocido"
+                    var album = folder
+                    var dur = 0L
+                    try {
+                        val mmr = MediaMetadataRetriever()
+                        mmr.setDataSource(f.absolutePath)
+                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }?.let { title = it.trim() }
+                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }?.let { artist = it.trim() }
+                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }?.let { album = it.trim() }
+                        dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                        mmr.release()
+                    } catch (_: Exception) {}
+                    if (seenTitles.add(title.lowercase())) {
+                        counts[folder] = (counts[folder] ?: 0) + 1
+                        if (folder !in excluded) {
+                            val id = f.absolutePath.hashCode().toLong()
+                            val o = meta[id]
+                            found.add(Song(id, o?.first ?: title, o?.second ?: artist, o?.third ?: album, dur, folder, Uri.fromFile(f)))
+                        }
+                    }
+                }
+            }
+        }
+
+        try {
+            walk(Environment.getExternalStorageDirectory(), 0)
+            if (paths.isNotEmpty()) MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
+        } catch (_: Exception) {}
+
         songs = found
         folders = counts.entries.map { it.key to it.value }.sortedBy { it.first.lowercase() }
         return found
