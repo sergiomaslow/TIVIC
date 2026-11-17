@@ -1,6 +1,8 @@
 package mx.carrusel.sonoro
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
@@ -29,13 +33,18 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.media3.common.Player
 
-/** Reproductor completo en vertical: portada, barra de avance, controles y paneles. */
 @Composable
 fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var panel by remember { mutableIntStateOf(0) }
@@ -131,18 +140,59 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Chip("Azar", active = c.shuffle) { c.toggleShuffle() }
+                // Símbolo Aleatorio (Shuffle)
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape)
+                        .clickable { c.toggleShuffle() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val tint = if (c.shuffle) Palette.Accent else Palette.Muted
+                    Canvas(Modifier.size(18.dp)) {
+                        val w = size.width; val h = size.height
+                        val st = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val p1 = Path().apply { moveTo(w * 0.15f, h * 0.3f); lineTo(w * 0.4f, h * 0.3f); lineTo(w * 0.6f, h * 0.7f); lineTo(w * 0.85f, h * 0.7f) }
+                        val p2 = Path().apply { moveTo(w * 0.15f, h * 0.7f); lineTo(w * 0.4f, h * 0.7f); lineTo(w * 0.6f, h * 0.3f); lineTo(w * 0.85f, h * 0.3f) }
+                        drawPath(p1, tint, style = st); drawPath(p2, tint, style = st)
+                        drawLine(tint, Offset(w * 0.75f, h * 0.2f), Offset(w * 0.85f, h * 0.3f), st.width, StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.75f, h * 0.4f), Offset(w * 0.85f, h * 0.3f), st.width, StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.75f, h * 0.6f), Offset(w * 0.85f, h * 0.7f), st.width, StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.75f, h * 0.8f), Offset(w * 0.85f, h * 0.7f), st.width, StrokeCap.Round)
+                    }
+                }
+
                 RoundButton(Glyph.Prev, 48.dp) { c.previous() }
                 RoundButton(if (c.playing) Glyph.Pause else Glyph.Play, 64.dp, accent = true) { c.toggle() }
                 RoundButton(Glyph.Next, 48.dp) { c.next() }
-                Chip(
-                    when (c.repeat) {
-                        Player.REPEAT_MODE_ONE -> "Rep 1"
-                        Player.REPEAT_MODE_ALL -> "Rep"
-                        else -> "Rep"
-                    },
-                    active = c.repeat != Player.REPEAT_MODE_OFF,
-                ) { c.cycleRepeat() }
+
+                // Símbolo Repetir (Repeat / Repeat 1)
+                val repOn = c.repeat != Player.REPEAT_MODE_OFF
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, if (repOn) Palette.Accent else Palette.Line, CircleShape)
+                        .clickable { c.cycleRepeat() },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    val tint = if (repOn) Palette.Accent else Palette.Muted
+                    Canvas(Modifier.size(18.dp)) {
+                        val w = size.width; val h = size.height
+                        val st = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                        val pTop = Path().apply { moveTo(w * 0.2f, h * 0.45f); lineTo(w * 0.2f, h * 0.3f); lineTo(w * 0.8f, h * 0.3f) }
+                        val pBot = Path().apply { moveTo(w * 0.8f, h * 0.55f); lineTo(w * 0.8f, h * 0.7f); lineTo(w * 0.2f, h * 0.7f) }
+                        drawPath(pTop, tint, style = st); drawPath(pBot, tint, style = st)
+                        drawLine(tint, Offset(w * 0.7f, h * 0.2f), Offset(w * 0.8f, h * 0.3f), st.width, StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.7f, h * 0.4f), Offset(w * 0.8f, h * 0.3f), st.width, StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.3f, h * 0.6f), Offset(w * 0.2f, h * 0.7f), st.width, StrokeCap.Round)
+                        drawLine(tint, Offset(w * 0.3f, h * 0.8f), Offset(w * 0.2f, h * 0.7f), st.width, StrokeCap.Round)
+                        if (c.repeat == Player.REPEAT_MODE_ONE) {
+                            drawCircle(tint, radius = 2.2.dp.toPx(), center = Offset(w * 0.5f, h * 0.5f))
+                        }
+                    }
+                }
             }
 
             Spacer(Modifier.height(14.dp))
