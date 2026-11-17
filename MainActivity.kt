@@ -12,6 +12,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -20,6 +21,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.core.content.ContextCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 
 class MainActivity : ComponentActivity() {
 
@@ -35,6 +39,7 @@ class MainActivity : ComponentActivity() {
         setContent {
             AppTheme {
                 val ctx = LocalContext.current
+                val lifecycleOwner = LocalLifecycleOwner.current
                 val landscape =
                     LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                 var showPlayer by rememberSaveable { mutableStateOf(false) }
@@ -46,7 +51,11 @@ class MainActivity : ComponentActivity() {
                 }
                 val launcher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
-                ) { controller.reload() }
+                ) {
+                    if (ContextCompat.checkSelfPermission(ctx, wanted[0]) == PackageManager.PERMISSION_GRANTED) {
+                        controller.reload()
+                    }
+                }
 
                 LaunchedEffect(Unit) {
                     val missing = wanted.filter {
@@ -56,6 +65,18 @@ class MainActivity : ComponentActivity() {
                         controller.reload()
                     }
                     if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
+                }
+
+                DisposableEffect(lifecycleOwner) {
+                    val observer = LifecycleEventObserver { _, event ->
+                        if (event == Lifecycle.Event.ON_RESUME) {
+                            if (ContextCompat.checkSelfPermission(ctx, wanted[0]) == PackageManager.PERMISSION_GRANTED) {
+                                controller.reload()
+                            }
+                        }
+                    }
+                    lifecycleOwner.lifecycle.addObserver(observer)
+                    onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                 }
 
                 BackHandler(enabled = showPlayer && !landscape) { showPlayer = false }
@@ -79,3 +100,4 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
+
