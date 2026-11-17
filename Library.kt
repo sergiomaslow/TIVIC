@@ -136,6 +136,7 @@ object Library {
         val excluded = Store.excluded(app)
         val meta = Store.metaOverrides(app)
         val q29 = Build.VERSION.SDK_INT >= 29
+        val pathCol = if (q29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA
         val collection = if (q29) {
             MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
         } else {
@@ -148,7 +149,7 @@ object Library {
             MediaStore.Audio.Media.ARTIST,
             MediaStore.Audio.Media.ALBUM,
             MediaStore.Audio.Media.DURATION,
-            if (q29) MediaStore.Audio.Media.RELATIVE_PATH else MediaStore.Audio.Media.DATA,
+            pathCol,
         )
 
         val found = ArrayList<Song>()
@@ -167,7 +168,7 @@ object Library {
                 val iArtist = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)
                 val iAlbum = c.getColumnIndexOrThrow(MediaStore.Audio.Media.ALBUM)
                 val iDur = c.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION)
-                val iPath = c.getColumnIndexOrThrow(projection[5])
+                val iPath = c.getColumnIndexOrThrow(pathCol)
 
                 while (c.moveToNext()) {
                     val id = c.getLong(iId)
@@ -214,4 +215,3 @@ object Library {
         return if (v.isEmpty() || v == "<unknown>") fallback else v
     }
 }
-
