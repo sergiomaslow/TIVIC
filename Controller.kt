@@ -140,8 +140,15 @@ class PlayerController(context: Context) {
     // ---------------------------------------------------------------
     // Biblioteca
     // ---------------------------------------------------------------
-    fun reload() {
-        scanning = true
+        fun reload() {
+        if (songs.isEmpty()) {
+            val cached = Library.loadCache(app)
+            if (cached.isNotEmpty()) {
+                songs = cached
+                folders = Library.folders
+            }
+        }
+        if (songs.isEmpty()) scanning = true
         Thread {
             val list = Library.scan(app)
             val fl = Library.folders
