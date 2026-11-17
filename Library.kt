@@ -135,8 +135,12 @@ object Library {
         val app = ctx.applicationContext
         val excluded = Store.excluded(app)
         val meta = Store.metaOverrides(app)
-        val collection = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
         val q29 = Build.VERSION.SDK_INT >= 29
+        val collection = if (q29) {
+            MediaStore.Audio.Media.getContentUri(MediaStore.VOLUME_EXTERNAL)
+        } else {
+            MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        }
 
         val projection = arrayOf(
             MediaStore.Audio.Media._ID,
@@ -154,7 +158,7 @@ object Library {
             app.contentResolver.query(
                 collection,
                 projection,
-                "${MediaStore.Audio.Media.IS_MUSIC} != 0",
+                "${MediaStore.Audio.Media.DURATION} >= 5000",
                 null,
                 "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC",
             )?.use { c ->
@@ -210,3 +214,4 @@ object Library {
         return if (v.isEmpty() || v == "<unknown>") fallback else v
     }
 }
+
