@@ -1,0 +1,392 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>:root{color-scheme:dark}img{max-width:100%}[hidden]{display:none!important}</style>
+<title>Carrusel Sonoro</title>
+<style>
+/* Layout: escenario 3D de portadas arriba, ficha del álbum, lista de pistas y barra de reproducción abajo. */
+:root{
+  --bg:#0d1016;
+  --panel:#151a23;
+  --line:#262e3d;
+  --fg:#ecf0f6;
+  --muted:#93a0b4;
+  --accent:hsl(200,75%,66%);
+  --glow:hsl(200,55%,22%);
+  --display:'Bricolage Grotesque','Segoe UI',system-ui,sans-serif;
+  --body:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  color-scheme:dark;
+}
+html,body{height:100%}
+body{
+  margin:0;background:var(--bg);color:var(--fg);font:14px/1.45 var(--body);
+  padding-block:12px;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+  display:grid;grid-template-rows:auto minmax(250px,1fr) auto auto auto;row-gap:10px;
+  min-height:100%;box-sizing:border-box;
+}
+button{font:inherit;color:inherit}
+.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{margin:0;font:700 20px/1.1 var(--display);letter-spacing:-.01em}
+.add{background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:8px 14px;cursor:pointer}
+.add:hover{border-color:var(--accent)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+
+.stage{position:relative;perspective:1200px;perspective-origin:50% 38%;overflow:hidden;border-radius:12px;
+  background:radial-gradient(65% 55% at 50% 42%,var(--glow),transparent 72%),var(--bg);
+  border:1px solid var(--line);touch-action:pan-y;user-select:none;-webkit-user-select:none;min-width:0}
+.rail{position:absolute;inset:0;transform-style:preserve-3d}
+.item{position:absolute;left:50%;top:var(--top);width:var(--size);height:var(--size);margin-left:calc(var(--size) / -2);
+  padding:0;border:0;background:none;cursor:pointer;transform-style:preserve-3d;
+  transition:transform .6s cubic-bezier(.2,.75,.2,1),opacity .4s;will-change:transform;-webkit-tap-highlight-color:transparent}
+.rail.instant .item{transition:none}
+.art{position:absolute;inset:0;background-size:cover;border-radius:3px;box-shadow:0 18px 40px rgba(0,0,0,.5)}
+.refl{position:absolute;left:0;right:0;top:100%;height:100%;background-size:cover;transform:scaleY(-1);opacity:.45;pointer-events:none;
+  -webkit-mask-image:linear-gradient(to top,rgba(0,0,0,.6),transparent 45%);mask-image:linear-gradient(to top,rgba(0,0,0,.6),transparent 45%)}
+.item:focus-visible{outline:none}
+.item:focus-visible .art{outline:2px solid var(--accent);outline-offset:4px}
+.item.playing .art{box-shadow:0 0 0 2px var(--accent),0 18px 50px rgba(0,0,0,.55)}
+
+.meta{display:grid;gap:8px;min-width:0}
+.titles{display:flex;align-items:baseline;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#albumTitle{margin:0;font:700 clamp(22px,4.5vw,32px)/1.1 var(--display);letter-spacing:-.015em;overflow-wrap:anywhere}
+#albumArtist{color:var(--muted)}
+.hint{color:var(--muted);font-size:12px}
+
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:20px;background:none;margin:0;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:3px;background:var(--line);border-radius:2px}
+input[type=range]::-moz-range-track{height:3px;background:var(--line);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:14px;height:14px;border-radius:50%;background:var(--accent);margin-top:-5.5px;border:0}
+input[type=range]::-moz-range-thumb{width:14px;height:14px;border-radius:50%;background:var(--accent);border:0}
+input[type=range]:disabled{cursor:default;opacity:.55}
+
+.tracks{list-style:none;margin:0;padding:0;max-height:22vh;overflow-y:auto;border:1px solid var(--line);border-radius:10px;background:var(--panel)}
+.tracks li+li{border-top:1px solid var(--line)}
+.trk{display:grid;grid-template-columns:28px 1fr auto;gap:8px;align-items:center;width:100%;text-align:left;background:none;border:0;padding:9px 12px;cursor:pointer}
+.trk:hover{background:rgba(255,255,255,.04)}
+.trk .n{color:var(--muted);font-variant-numeric:tabular-nums}
+.trk .t{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.trk .d{color:var(--muted);font-variant-numeric:tabular-nums}
+.trk.on .t,.trk.on .n{color:var(--accent)}
+
+.transport{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;align-items:center;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 14px}
+.ctrls{display:flex;gap:6px;align-items:center}
+.ctrls button{width:40px;height:40px;border-radius:50%;border:0;background:none;cursor:pointer;display:grid;place-items:center}
+.ctrls button:hover{background:rgba(255,255,255,.07)}
+.ctrls #play{width:46px;height:46px;background:var(--accent);color:#0d1016}
+.ctrls #play:hover{background:var(--accent);filter:brightness(1.1)}
+svg{width:20px;height:20px;fill:currentColor}
+.now{min-width:0}
+.now b{display:block;font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.now span{color:var(--muted);font-size:12px}
+.prog{grid-column:1 / -1;display:grid;grid-template-columns:auto 1fr auto;gap:10px;align-items:center;color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+@media (max-width:480px){.transport{grid-template-columns:1fr}.tracks{max-height:18vh}}
+@media (prefers-reduced-motion:reduce){.item{transition:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <h1>Carrusel Sonoro</h1>
+  <button class="add" id="addBtn" type="button">Agregar música</button>
+  <input id="files" type="file" accept="audio/*" multiple hidden>
+</header>
+
+<main class="stage" id="stage" aria-label="Carrusel de álbumes"><div class="rail" id="rail"></div></main>
+
+<section class="meta">
+  <div class="titles"><h2 id="albumTitle"></h2><span id="albumArtist"></span></div>
+  <input id="nav" type="range" min="0" max="0" value="0" aria-label="Navegar entre álbumes">
+  <div class="hint">Arrastra, usa las flechas ← → o toca una portada. Toca la portada central para reproducir. Las canciones de muestra se generan en tu navegador.</div>
+</section>
+
+<ol class="tracks" id="tracks"></ol>
+
+<section class="transport">
+  <div class="ctrls">
+    <button id="prev" type="button" aria-label="Anterior"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12L19 6v12z"/></svg></button>
+    <button id="play" type="button" aria-label="Reproducir"><svg id="playIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+    <button id="next" type="button" aria-label="Siguiente"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM5 18V6l9.5 6z"/></svg></button>
+  </div>
+  <div class="now"><b id="nowTitle">Nada en reproducción</b><span id="nowArtist">Elige un álbum y toca reproducir</span></div>
+  <div class="prog"><span id="tCur">0:00</span><input id="prog" type="range" min="0" max="1000" value="0" aria-label="Posición" disabled><span id="tDur">0:00</span></div>
+</section>
+
+<script>
+(function(){
+  var $=function(s){return document.querySelector(s)};
+  var stage=$('#stage'),rail=$('#rail'),nav=$('#nav'),list=$('#tracks'),prog=$('#prog');
+  var SCALES={minor:[0,2,3,5,7,8,10],major:[0,2,4,5,7,9,11],dorian:[0,2,3,5,7,9,10],pent:[0,2,4,7,9]};
+
+  function rng(seed){var a=seed>>>0;return function(){a|=0;a=a+0x6D2B79F5|0;var t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}}
+  function hash(s){var h=2166136261;for(var i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return h>>>0}
+  function fmt(s){if(!isFinite(s)||s<=0)return '0:00';s=Math.floor(s);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+
+  var albums=[
+    {title:'Marea Baja',artist:'Los Faroles',hue:200,tracks:[{t:'Laguna Superior',root:57,scale:'minor',bpm:78,wave:'triangle'},{t:'Viento del Sur',root:55,scale:'dorian',bpm:92,wave:'sine'},{t:'Orilla',root:60,scale:'pent',bpm:70,wave:'triangle'}]},
+    {title:'Vela de Noche',artist:'Las Garzas',hue:330,tracks:[{t:'Enagua de fuego',root:52,scale:'major',bpm:104,wave:'triangle'},{t:'Brindis',root:57,scale:'major',bpm:116,wave:'square'}]},
+    {title:'Totopo Beat',artist:'DJ Comal',hue:28,tracks:[{t:'Masa madre',root:50,scale:'dorian',bpm:110,wave:'sawtooth'},{t:'Comal caliente',root:53,scale:'minor',bpm:98,wave:'square'},{t:'Última bolsa',root:48,scale:'pent',bpm:120,wave:'sawtooth'}]},
+    {title:'Cruce de Caminos',artist:'Los Rieles',hue:150,tracks:[{t:'Vía uno',root:55,scale:'dorian',bpm:88,wave:'triangle'},{t:'Estación vacía',root:52,scale:'minor',bpm:72,wave:'sine'},{t:'Último tren',root:57,scale:'pent',bpm:96,wave:'triangle'}]},
+    {title:'Sal y Cal',artist:'Trío Calor',hue:48,tracks:[{t:'Mediodía',root:60,scale:'major',bpm:100,wave:'triangle'},{t:'Siesta',root:57,scale:'pent',bpm:64,wave:'sine'}]},
+    {title:'Cielo Naranja',artist:'Radio Isla',hue:15,tracks:[{t:'Antena',root:55,scale:'minor',bpm:90,wave:'sawtooth'},{t:'Onda corta',root:50,scale:'dorian',bpm:108,wave:'square'}]},
+    {title:'Papalote',artist:'Niña Cometa',hue:270,tracks:[{t:'Hilo largo',root:62,scale:'major',bpm:96,wave:'sine'},{t:'Contra el viento',root:59,scale:'pent',bpm:84,wave:'triangle'}]},
+    {title:'Madrugada',artist:'Pulso Azul',hue:230,tracks:[{t:'Cuatro de la mañana',root:48,scale:'minor',bpm:66,wave:'sine'},{t:'Primer café',root:53,scale:'dorian',bpm:82,wave:'triangle'}]}
+  ];
+  albums.forEach(function(a){a.tracks.forEach(function(t){if(!t.url)t.d=96*30/t.bpm})});
+
+  /* ---------- Portadas generadas ---------- */
+  function drawCover(a){
+    var seed=hash(a.title),r=rng(seed),hue=a.hue,S=480;
+    var c=document.createElement('canvas');c.width=c.height=S;var x=c.getContext('2d');
+    var g=x.createLinearGradient(0,0,S,S);g.addColorStop(0,'hsl('+hue+',65%,36%)');g.addColorStop(1,'hsl('+((hue+50)%360)+',70%,12%)');
+    x.fillStyle=g;x.fillRect(0,0,S,S);
+    var kind=seed%4,i;
+    if(kind===0){
+      for(i=0;i<9;i++){x.beginPath();x.arc(300,190,20+i*30,0,Math.PI*2);x.strokeStyle='hsla('+(hue+20)+',80%,'+(58+i*3)+'%,'+(.75-i*.07)+')';x.lineWidth=3+r()*6;x.stroke()}
+    }else if(kind===1){
+      for(i=0;i<11;i++){x.fillStyle='hsla('+(hue+i*9)+',75%,'+(40+i*3)+'%,.8)';x.fillRect(0,40+i*30,S,8+r()*14)}
+    }else if(kind===2){
+      var sg=x.createLinearGradient(0,60,0,260);sg.addColorStop(0,'hsl('+(hue+30)+',90%,70%)');sg.addColorStop(1,'hsl('+(hue+70)+',85%,55%)');
+      x.fillStyle=sg;x.beginPath();x.arc(S/2,230,110,0,Math.PI*2);x.fill();
+      for(i=0;i<6;i++){x.fillStyle='hsl('+((hue+50)%360)+',70%,'+(14-i)+'%)';x.fillRect(0,250+i*24,S,10+i*3)}
+    }else{
+      for(var gx=0;gx<9;gx++)for(var gy=0;gy<7;gy++){x.beginPath();x.arc(40+gx*50,40+gy*46,4+r()*14,0,Math.PI*2);x.fillStyle='hsla('+(hue+gx*6)+',80%,'+(55+gy*3)+'%,'+(.35+r()*.5)+')';x.fill()}
+    }
+    var gr=x.createLinearGradient(0,S*.6,0,S);gr.addColorStop(0,'rgba(0,0,0,0)');gr.addColorStop(1,'rgba(0,0,0,.6)');x.fillStyle=gr;x.fillRect(0,S*.6,S,S*.4);
+    x.fillStyle='rgba(255,255,255,.94)';x.textBaseline='alphabetic';
+    x.font='700 40px "Bricolage Grotesque",system-ui,sans-serif';
+    var words=a.title.split(' '),lines=[],cur='';
+    words.forEach(function(w){var t=cur?cur+' '+w:w;if(x.measureText(t).width>S-56&&cur){lines.push(cur);cur=w}else cur=t});
+    if(cur)lines.push(cur);
+    if(lines.length>2){lines=lines.slice(0,2);lines[1]=lines[1].replace(/.{0,3}$/,'…')}
+    var y=S-52-(lines.length-1)*44;
+    lines.forEach(function(l,k){x.fillText(l,28,y+k*44)});
+    x.font='500 22px Inter,system-ui,sans-serif';x.fillStyle='rgba(255,255,255,.75)';
+    var art=a.artist;while(art.length>3&&x.measureText(art).width>S-56)art=art.slice(0,-2);
+    x.fillText(art,28,S-18);
+    return c.toDataURL('image/jpeg',.88);
+  }
+
+  /* ---------- Carrusel ---------- */
+  var items=[],cur=3,size=240,drag=null;
+  function build(){
+    rail.innerHTML='';
+    items=albums.map(function(a,i){
+      if(!a.cover)a.cover=drawCover(a);
+      var b=document.createElement('button');b.type='button';b.className='item';
+      b.setAttribute('aria-label',a.title+', '+a.artist);
+      b.innerHTML='<span class="art"></span><span class="refl"></span>';
+      var u='url('+a.cover+')';b.children[0].style.backgroundImage=u;b.children[1].style.backgroundImage=u;
+      b.addEventListener('click',function(){if(drag&&drag.moved)return;onItem(i)});
+      rail.appendChild(b);return b;
+    });
+    nav.max=albums.length-1;
+  }
+  function metrics(){
+    var w=stage.clientWidth,h=stage.clientHeight;
+    size=Math.max(110,Math.min(h*.56,w*.44,340));
+    stage.style.setProperty('--size',size+'px');
+    stage.style.setProperty('--top',(h*.4-size/2)+'px');
+  }
+  function place(){
+    items.forEach(function(el,i){
+      var d=i-cur,a=Math.abs(d),s=Math.sign(d),x,z,ry;
+      if(d===0){x=0;z=size*.45;ry=0}
+      else{x=s*(size*.78+(a-1)*size*.2);z=-size*.12-a*size*.03;ry=-s*62}
+      el.style.transform='translateX('+x+'px) translateZ('+z+'px) rotateY('+ry+'deg)';
+      el.style.zIndex=String(100-a);
+      el.style.opacity=a>7?'0':'1';
+      el.style.pointerEvents=a>7?'none':'auto';
+    });
+  }
+  function select(i){
+    i=Math.max(0,Math.min(albums.length-1,i));
+    var changed=i!==cur;cur=i;place();
+    var a=albums[i];
+    $('#albumTitle').textContent=a.title;$('#albumArtist').textContent=a.artist;
+    nav.value=i;
+    var root=document.documentElement.style;
+    root.setProperty('--accent','hsl('+a.hue+',75%,66%)');
+    root.setProperty('--glow','hsl('+a.hue+',55%,22%)');
+    renderList();
+    return changed;
+  }
+  function onItem(i){if(i!==cur)select(i);else if(P.ai===i&&P.ai>=0)toggle();else play(i,0)}
+
+  stage.addEventListener('pointerdown',function(e){drag={x:e.clientX,start:cur,moved:false}});
+  window.addEventListener('pointermove',function(e){
+    if(!drag)return;var dx=e.clientX-drag.x;
+    if(Math.abs(dx)>6)drag.moved=true;
+    if(drag.moved)select(drag.start-Math.round(dx/(size*.26)));
+  });
+  function endDrag(){setTimeout(function(){drag=null},0)}
+  window.addEventListener('pointerup',endDrag);window.addEventListener('pointercancel',endDrag);
+  var wheelAcc=0,wheelT=0;
+  stage.addEventListener('wheel',function(e){
+    e.preventDefault();wheelAcc+=(Math.abs(e.deltaX)>Math.abs(e.deltaY)?e.deltaX:e.deltaY);
+    var now=Date.now();
+    if(Math.abs(wheelAcc)>40&&now-wheelT>90){select(cur+(wheelAcc>0?1:-1));wheelAcc=0;wheelT=now}
+  },{passive:false});
+  nav.addEventListener('input',function(){select(+nav.value)});
+  document.addEventListener('keydown',function(e){
+    if(e.key==='ArrowLeft'){select(cur-1);e.preventDefault()}
+    else if(e.key==='ArrowRight'){select(cur+1);e.preventDefault()}
+    else if(e.key===' '&&!e.target.closest('button,input')){toggle();e.preventDefault()}
+  });
+  if('ResizeObserver' in window)new ResizeObserver(function(){metrics();place()}).observe(stage);
+  else window.addEventListener('resize',function(){metrics();place()});
+
+  /* ---------- Lista de pistas ---------- */
+  function renderList(){
+    var a=albums[cur];list.innerHTML='';
+    a.tracks.forEach(function(t,k){
+      var li=document.createElement('li'),b=document.createElement('button');
+      b.type='button';b.className='trk'+(P.ai===cur&&P.ti===k?' on':'');
+      b.innerHTML='<span class="n">'+(k+1)+'</span><span class="t"></span><span class="d">'+(t.d?fmt(t.d):'–')+'</span>';
+      b.children[1].textContent=t.t;
+      b.addEventListener('click',function(){play(cur,k)});
+      li.appendChild(b);list.appendChild(li);
+    });
+  }
+
+  /* ---------- Audio ---------- */
+  var ctx=null,master=null;
+  var P={ai:-1,ti:-1,kind:null,audio:null,bus:null,timer:null,playing:false,t0:0,dur:0,token:0};
+  function ensureCtx(){
+    if(!ctx){var AC=window.AudioContext||window.webkitAudioContext;ctx=new AC();master=ctx.createGain();master.gain.value=.5;master.connect(ctx.destination)}
+    if(ctx.state==='suspended')ctx.resume();
+  }
+  function stopEngine(){
+    clearInterval(P.timer);P.timer=null;
+    if(P.bus){var b=P.bus;try{b.gain.setTargetAtTime(0,ctx.currentTime,.03)}catch(e){}setTimeout(function(){try{b.disconnect()}catch(e){}},300);P.bus=null}
+    if(P.audio){P.audio.pause();P.audio.removeAttribute('src');P.audio.load();P.audio=null}
+  }
+  function noteAt(dest,f,t,d,type,v){
+    var o=ctx.createOscillator(),g=ctx.createGain();
+    o.type=type;o.frequency.value=f;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+d);
+    o.connect(g);g.connect(dest);o.start(t);o.stop(t+d+.05);
+  }
+  function startSynth(tr,tok){
+    var r=rng(hash(tr.t)),sc=SCALES[tr.scale],L=sc.length,step=60/tr.bpm/2,N=96;
+    function midi(i){return tr.root+12*Math.floor(i/L)+sc[((i%L)+L)%L]}
+    function freq(i){return 440*Math.pow(2,(midi(i)-69)/12)}
+    var prog=[0,5,3,4],li=4+Math.floor(r()*3),seq=[],s;
+    for(s=0;s<N;s++){
+      var bar=Math.floor(s/8)%4,root=prog[bar]%L,pos=s%8,ev={};
+      if(pos===0||pos===4)ev.bass=freq(root-L);
+      if(pos===2||pos===6)ev.arp=freq(root+2);
+      if(r()>.32){li+=[-2,-1,0,1,2][Math.floor(r()*5)];li=Math.max(L-1,Math.min(L*2+2,li));ev.lead=freq(li);ev.ld=step*(1+Math.floor(r()*2))}
+      seq.push(ev);
+    }
+    var inp=ctx.createGain(),bus=ctx.createGain(),dl=ctx.createDelay(1),fb=ctx.createGain(),wet=ctx.createGain();
+    dl.delayTime.value=step*3;fb.gain.value=.3;wet.gain.value=.35;
+    inp.connect(bus);inp.connect(dl);dl.connect(fb);fb.connect(dl);dl.connect(wet);wet.connect(bus);bus.connect(master);
+    P.bus=bus;
+    function sched(k,t){
+      var ev=seq[k];
+      if(ev.bass)noteAt(inp,ev.bass,t,step*3.2,'sine',.5);
+      if(ev.arp)noteAt(inp,ev.arp,t,step*1.4,'triangle',.16);
+      if(ev.lead)noteAt(inp,ev.lead,t,ev.ld*1.2,tr.wave,.13);
+      if(k%2===0)noteAt(inp,60,t,.05,'square',k%4===0?.07:.03);
+    }
+    var nt=ctx.currentTime+.08,k=0;
+    P.t0=nt;P.dur=N*step;
+    P.timer=setInterval(function(){
+      while(nt<ctx.currentTime+.15){
+        if(k>=N){clearInterval(P.timer);P.timer=null;setTimeout(function(){if(tok===P.token)next(1)},Math.max(0,(nt-ctx.currentTime)*1000+500));return}
+        sched(k,nt);nt+=step;k++;
+      }
+    },25);
+  }
+  function play(ai,ti){
+    stopEngine();
+    var tok=++P.token;P.ai=ai;P.ti=ti;P.playing=true;
+    var tr=albums[ai].tracks[ti];
+    try{
+      if(tr.url){
+        P.kind='file';
+        var a=new Audio(tr.url);P.audio=a;
+        a.addEventListener('loadedmetadata',function(){tr.d=a.duration;P.dur=a.duration;if(cur===ai)renderList();sync()});
+        a.addEventListener('ended',function(){if(tok===P.token)next(1)});
+        a.play().catch(function(){P.playing=false;sync()});
+      }else{
+        P.kind='synth';ensureCtx();startSynth(tr,tok);
+      }
+    }catch(e){P.playing=false}
+    sync();renderList();
+  }
+  function toggle(){
+    if(P.ai<0){play(cur,0);return}
+    try{
+      if(P.kind==='file'&&P.audio){if(P.audio.paused){P.audio.play();P.playing=true}else{P.audio.pause();P.playing=false}}
+      else if(P.kind==='synth'){if(P.playing){ctx.suspend();P.playing=false}else{ctx.resume();P.playing=true}}
+    }catch(e){}
+    sync();
+  }
+  function next(dir){
+    if(P.ai<0){play(cur,0);return}
+    var ai=P.ai,ti=P.ti+dir;
+    if(ti>=albums[ai].tracks.length){ai=(ai+1)%albums.length;ti=0}
+    else if(ti<0){ai=(ai-1+albums.length)%albums.length;ti=albums[ai].tracks.length-1}
+    select(ai);play(ai,ti);
+  }
+  function elapsed(){
+    if(P.ai<0)return 0;
+    if(P.kind==='file'&&P.audio)return P.audio.currentTime||0;
+    if(P.kind==='synth'&&ctx)return Math.min(Math.max(0,ctx.currentTime-P.t0),P.dur);
+    return 0;
+  }
+  var ICON_PLAY='<path d="M8 5v14l11-7z"/>',ICON_PAUSE='<path d="M6 5h4v14H6zM14 5h4v14h-4z"/>';
+  function sync(){
+    $('#playIcon').innerHTML=P.playing?ICON_PAUSE:ICON_PLAY;
+    $('#play').setAttribute('aria-label',P.playing?'Pausar':'Reproducir');
+    if(P.ai>=0){
+      var al=albums[P.ai],tr=al.tracks[P.ti];
+      $('#nowTitle').textContent=tr.t;$('#nowArtist').textContent=al.artist+' · '+al.title;
+      prog.disabled=P.kind!=='file';
+    }
+    items.forEach(function(el,i){el.classList.toggle('playing',i===P.ai&&P.playing)});
+  }
+  $('#play').addEventListener('click',toggle);
+  $('#next').addEventListener('click',function(){next(1)});
+  $('#prev').addEventListener('click',function(){if(P.ai>=0&&elapsed()>3)play(P.ai,P.ti);else next(-1)});
+  prog.addEventListener('input',function(){if(P.kind==='file'&&P.audio&&P.audio.duration)P.audio.currentTime=P.audio.duration*prog.value/1000});
+  (function tick(){
+    if(P.ai>=0){
+      var e=elapsed(),d=P.dur||(albums[P.ai].tracks[P.ti].d||0);
+      $('#tCur').textContent=fmt(e);$('#tDur').textContent=fmt(d);
+      if(document.activeElement!==prog&&d)prog.value=Math.round(e/d*1000);
+    }
+    requestAnimationFrame(tick);
+  })();
+
+  /* ---------- Música propia ---------- */
+  var fileIn=$('#files');
+  $('#addBtn').addEventListener('click',function(){fileIn.click()});
+  fileIn.addEventListener('change',function(){
+    var fs=Array.prototype.filter.call(fileIn.files,function(f){return f.type.indexOf('audio/')===0||/\.(mp3|m4a|wav|ogg|flac|aac)$/i.test(f.name)});
+    if(!fs.length)return;
+    var first=albums.length;
+    fs.forEach(function(f){
+      var name=f.name.replace(/\.[^.]+$/,'');
+      albums.push({title:name,artist:'Tu música',hue:hash(name)%360,tracks:[{t:name,url:URL.createObjectURL(f)}]});
+    });
+    build();metrics();select(first);sync();
+    fileIn.value='';
+  });
+
+  /* ---------- Inicio ---------- */
+  function start(){
+    build();metrics();
+    rail.classList.add('instant');select(cur);
+    requestAnimationFrame(function(){requestAnimationFrame(function(){rail.classList.remove('instant')})});
+  }
+  var wait=(document.fonts&&document.fonts.load)?Promise.race([document.fonts.load('700 40px "Bricolage Grotesque"'),new Promise(function(r){setTimeout(r,900)})]):Promise.resolve();
+  wait.catch(function(){}).then(start);
+})();
+</script>
+</body>
+</html>
