@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Organizar proyecto, redimensionar icono y diagnosticar audio
+      - name: 3. Organizar proyecto, icono y escaneo automatico de Music
         run: |
           mkdir -p app/src/main/java/mx/carrusel/sonoro
           mkdir -p app/src/main/res/values
@@ -37,24 +37,67 @@ jobs:
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
           mv *.xml app/src/main/res/drawable/ 2>/dev/null || true
 
-          # Redimensionar image_tivic.jpg a 512x512 PNG para evitar errores de memoria en el launcher
+          # Redimensionar image_tivic.jpg a 512x512 PNG como icono principal
           if [ -f image_tivic.jpg ]; then
             python3 -c "from PIL import Image; img = Image.open('image_tivic.jpg').convert('RGBA').resize((512, 512)); img.save('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')"
-            cp app/src/main/res/mipmap-xxxhdpi/ic_launcher.png app/src/main/res/drawable/image_tivic.png
           fi
 
-          # Inyectar diagnostico si 0 canciones son encontradas en Library.kt
+          # Agregar busqueda directa en carpetas Music y Download dentro de Library.kt
           python3 - << 'PY'
-          with open("app/src/main/java/mx/carrusel/sonoro/Library.kt", "r") as f:
+          path = "app/src/main/java/mx/carrusel/sonoro/Library.kt"
+          with open(path, "r") as f:
               code = f.read()
 
-          old = "songs = found"
-          new = """if (found.isEmpty()) {
-                      found.add(Song(-1L, "Sin canciones detectadas (SDK ${Build.VERSION.SDK_INT})", "Toca aqui o revisa carpeta Musica/Descargas", "Diagnostico TIVIC", 0L, "Sistema", Uri.EMPTY))
+          imports = """import android.media.MediaMetadataRetriever
+          import android.media.MediaScannerConnection
+          import android.os.Environment
+          """
+          code = code.replace("import android.net.Uri\n", "import android.net.Uri\n" + imports, 1)
+
+          fallback = """
+                  if (found.isEmpty()) {
+                      val exts = setOf("mp3", "m4a", "flac", "wav", "ogg", "aac", "opus")
+                      val dirs = listOf(
+                          Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_MUSIC),
+                          Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+                          File("/storage/emulated/0/Music")
+                      )
+                      val seen = HashSet<String>()
+                      val paths = ArrayList<String>()
+                      fun walk(d: File, depth: Int) {
+                          if (depth > 4 || !d.exists() || !d.canRead()) return
+                          d.listFiles()?.forEach { f ->
+                              if (f.isDirectory) walk(f, depth + 1)
+                              else if (f.isFile && f.extension.lowercase() in exts && seen.add(f.absolutePath)) {
+                                  paths.add(f.absolutePath)
+                                  val folder = f.parentFile?.name ?: "Music"
+                                  counts[folder] = (counts[folder] ?: 0) + 1
+                                  var title = f.nameWithoutExtension
+                                  var artist = "Artista desconocido"
+                                  var album = folder
+                                  var dur = 0L
+                                  try {
+                                      val mmr = MediaMetadataRetriever()
+                                      mmr.setDataSource(f.absolutePath)
+                                      mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }?.let { title = it.trim() }
+                                      mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }?.let { artist = it.trim() }
+                                      mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }?.let { album = it.trim() }
+                                      dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                                      mmr.release()
+                                  } catch (_: Exception) {}
+                                  found.add(Song(f.absolutePath.hashCode().toLong(), title, artist, album, dur, folder, Uri.fromFile(f)))
+                              }
+                          }
+                      }
+                      dirs.forEach { walk(it, 0) }
+                      if (paths.isNotEmpty()) {
+                          MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
+                      }
                   }
                   songs = found"""
-          code = code.replace(old, new)
-          with open("app/src/main/java/mx/carrusel/sonoro/Library.kt", "w") as f:
+
+          code = code.replace("        songs = found", fallback, 1)
+          with open(path, "w") as f:
               f.write(code)
           PY
 
