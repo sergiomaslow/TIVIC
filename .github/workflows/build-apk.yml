@@ -92,13 +92,15 @@ jobs:
           EOF
           fi
 
-      - name: 4. Compilar APK con Gradle
+      - name: 4. Configurar Gradle 8.9
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
-          arguments: assembleDebug
 
-      - name: 5. Subir APK para descarga
+      - name: 5. Compilar APK
+        run: gradle assembleDebug
+
+      - name: 6. Subir APK para descarga
         uses: actions/upload-artifact@v4
         with:
           name: Carrusel-Sonoro-APK
