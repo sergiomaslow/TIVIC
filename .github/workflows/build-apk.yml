@@ -19,19 +19,12 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Organizar proyecto TIVIC
+      - name: 3. Aplicar mejoras TIVIC
         run: |
-          mkdir -p app/src/main/java/mx/carrusel/sonoro
-          mkdir -p app/src/main/res/values
-          mkdir -p app/src/main/res/drawable
-          mkdir -p app/src/main/res/xml
-          mkdir -p app/src/main/res/layout
-          mkdir -p app/src/main/res/mipmap-xxxhdpi
-
+          mkdir -p app/src/main/java/mx/carrusel/sonoro app/src/main/res/{values,drawable,xml,layout,mipmap-xxxhdpi}
           mv *.kt app/src/main/java/mx/carrusel/sonoro/ 2>/dev/null || true
           mv AndroidManifest.xml app/src/main/ 2>/dev/null || true
           mv app-build.gradle.kts app/build.gradle.kts 2>/dev/null || true
-
           mv strings.xml colors.xml themes.xml styles.xml app/src/main/res/values/ 2>/dev/null || true
           mv automotive_app_desc.xml widget_info.xml app/src/main/res/xml/ 2>/dev/null || true
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
@@ -40,6 +33,106 @@ jobs:
           if [ -f image_tivic.jpg ]; then
             convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           fi
+
+          python3 -c '
+          import glob, re
+          for p in glob.glob("app/src/main/java/mx/carrusel/sonoro/*.kt"):
+              s = open(p).read()
+              s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
+              if "CoverFlowBody" in s:
+                  s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
+                  s = s.replace("d * 0.78f", "d * 0.85f").replace("0.78f + (a - 1f) * 0.20f", "0.85f + (a - 1f) * 0.28f")
+                  s = s.replace("(a - 3f).coerceIn(0f, 1f)", "(a - 8.5f).coerceIn(0f, 1f)").replace("0.01f", "0.15f")
+                  s = s.replace("val song = items[i]", "val song = items[i]\n                androidx.compose.runtime.key(song.id) {")
+                  s = s.replace("// Encabezado", "}\n\n            // Encabezado")
+              open(p, "w").write(s)
+
+          tp = "app/src/main/java/mx/carrusel/sonoro/Theme.kt"
+          ts = open(tp).read()
+          if "AppPrefs" not in ts:
+              ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
+              old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S).group(0)
+              new_p = """object AppPrefs {
+              var dark by mutableStateOf(true)
+              var lang by mutableStateOf("es")
+              fun load(ctx: Context) { val p = ctx.applicationContext.getSharedPreferences("carrusel", 0); dark = p.getBoolean("dark_theme", true); lang = p.getString("app_lang", "es") ?: "es" }
+              fun setDark(ctx: Context, v: Boolean) { dark = v; ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putBoolean("dark_theme", v).apply() }
+              fun setLang(ctx: Context, v: String) { lang = v; ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putString("app_lang", v).apply() }
+              fun tr(es: String, en: String) = if (lang == "en") en else es
+          }
+          object Palette {
+              val Bg get() = if (AppPrefs.dark) Color(0xFF06070B) else Color(0xFFF4F6FA)
+              val Surface get() = if (AppPrefs.dark) Color(0xFF0E1118) else Color(0xFFFFFFFF)
+              val Line get() = if (AppPrefs.dark) Color(0xFF1D2430) else Color(0xFFD5DCE6)
+              val Text get() = if (AppPrefs.dark) Color(0xFFECF0F6) else Color(0xFF10141D)
+              val Muted get() = if (AppPrefs.dark) Color(0xFF7A8699) else Color(0xFF5C6678)
+              val Accent get() = if (AppPrefs.dark) Color(0xFF5CF2FF) else Color(0xFF0077CC)
+              val Accent2 get() = if (AppPrefs.dark) Color(0xFF9B7BFF) else Color(0xFF6B4EFF)
+          }
+          @Composable
+          fun AppTheme(content: @Composable () -> Unit) {
+              val ctx = LocalContext.current
+              LaunchedEffect(Unit) { AppPrefs.load(ctx) }
+              val cs = if (AppPrefs.dark) darkColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
+                       else lightColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
+              MaterialTheme(colorScheme = cs, content = content)
+          }"""
+              ts = ts.replace(old_p, new_p)
+              open(tp, "w").write(ts)
+                        sp = "app/src/main/java/mx/carrusel/sonoro/Screens.kt"
+          ss = open(sp).read()
+          if "topMenuOpen" not in ss:
+              ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
+              old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S).group(0)
+              new_h = """val appCtx = LocalContext.current
+                  var topMenuOpen by remember { mutableStateOf(false) }
+                  Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                      Column { Label(AppPrefs.tr("biblioteca", "library")); Text("TIVIC", style = thin(34.sp)) }
+                      Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                          Label(if (c.scanning) AppPrefs.tr("buscando…", "scanning…") else "${c.songs.size} ${AppPrefs.tr("pistas", "tracks")}")
+                          Box {
+                              Column(Modifier.clickable { topMenuOpen = true }.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                  repeat(3) { Box(Modifier.width(20.dp).height(2.dp).background(Palette.Text)) }
+                              }
+                              DropdownMenu(expanded = topMenuOpen, onDismissRequest = { topMenuOpen = false }, modifier = Modifier.background(Palette.Surface)) {
+                                  DropdownMenuItem(text = { Text(if (AppPrefs.dark) AppPrefs.tr("☀ Modo Claro", "☀ Light Mode") else AppPrefs.tr("🌙 Modo Oscuro", "🌙 Dark Mode"), color = Palette.Text) }, onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false })
+                                  DropdownMenuItem(text = { Text(if (AppPrefs.lang == "es") "🌐 Idioma: Español → English" else "🌐 Language: English → Español", color = Palette.Text) }, onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false })
+                              }
+                          }
+                      }
+                  }"""
+              ss = ss.replace(old_h, new_h).replace("Text(\"BUSCAR\", style = mono(12.sp))", "Text(AppPrefs.tr(\"BUSCAR\", \"SEARCH\"), style = mono(12.sp))")
+              ss = ss.replace("listOf(\"Canciones\", \"Playlists\", \"Carpetas\")", "listOf(AppPrefs.tr(\"Canciones\", \"Songs\"), AppPrefs.tr(\"Playlists\", \"Playlists\"), AppPrefs.tr(\"Carpetas\", \"Folders\"))")
+              open(sp, "w").write(ss)
+
+          pp = "app/src/main/java/mx/carrusel/sonoro/PlayerScreen.kt"
+          ps = open(pp).read()
+          if "Chip(\"Azar\"" in ps:
+              ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
+              ps = ps.replace("Chip(\"Azar\", active = c.shuffle) { c.toggleShuffle() }", """Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
+                              val tint = if (c.shuffle) Palette.Accent else Palette.Muted
+                              Canvas(Modifier.size(18.dp)) {
+                                  val w = size.width; val h = size.height; val st = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                  drawPath(Path().apply { moveTo(w*0.15f, h*0.3f); lineTo(w*0.4f, h*0.3f); lineTo(w*0.6f, h*0.7f); lineTo(w*0.85f, h*0.7f) }, tint, style = st)
+                                  drawPath(Path().apply { moveTo(w*0.15f, h*0.7f); lineTo(w*0.4f, h*0.7f); lineTo(w*0.6f, h*0.3f); lineTo(w*0.85f, h*0.3f) }, tint, style = st)
+                                  drawLine(tint, Offset(w*0.75f, h*0.2f), Offset(w*0.85f, h*0.3f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.75f, h*0.4f), Offset(w*0.85f, h*0.3f), st.width, StrokeCap.Round)
+                                  drawLine(tint, Offset(w*0.75f, h*0.6f), Offset(w*0.85f, h*0.7f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.75f, h*0.8f), Offset(w*0.85f, h*0.7f), st.width, StrokeCap.Round)
+                              }
+                          }""")
+              ps = re.sub(r"Chip\(\s*when \(c\.repeat\).*?\{ c\.cycleRepeat\(\) \}", """val repOn = c.repeat != Player.REPEAT_MODE_OFF
+                          Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (repOn) Palette.Accent else Palette.Line, CircleShape).clickable { c.cycleRepeat() }, contentAlignment = Alignment.Center) {
+                              val tint = if (repOn) Palette.Accent else Palette.Muted
+                              Canvas(Modifier.size(18.dp)) {
+                                  val w = size.width; val h = size.height; val st = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+                                  drawPath(Path().apply { moveTo(w*0.2f, h*0.45f); lineTo(w*0.2f, h*0.3f); lineTo(w*0.8f, h*0.3f) }, tint, style = st)
+                                  drawPath(Path().apply { moveTo(w*0.8f, h*0.55f); lineTo(w*0.8f, h*0.7f); lineTo(w*0.2f, h*0.7f) }, tint, style = st)
+                                  drawLine(tint, Offset(w*0.7f, h*0.2f), Offset(w*0.8f, h*0.3f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.7f, h*0.4f), Offset(w*0.8f, h*0.3f), st.width, StrokeCap.Round)
+                                  drawLine(tint, Offset(w*0.3f, h*0.6f), Offset(w*0.2f, h*0.7f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.3f, h*0.8f), Offset(w*0.2f, h*0.7f), st.width, StrokeCap.Round)
+                                  if (c.repeat == Player.REPEAT_MODE_ONE) drawCircle(tint, 2.2.dp.toPx(), Offset(w*0.5f, h*0.5f))
+                              }
+                          }""", ps, flags=re.S)
+              open(pp, "w").write(ps)
+          '
 
           if [ ! -f settings.gradle.kts ]; then
             printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
@@ -58,3 +151,4 @@ jobs:
         with:
           name: TIVIC-APK
           path: app/build/outputs/apk/debug/app-debug.apk
+          
