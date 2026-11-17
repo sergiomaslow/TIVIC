@@ -74,7 +74,6 @@ object Store {
     fun eqLevels(ctx: Context): List<Int> = (prefs(ctx).getString("eq_levels", "") ?: "").split(",").mapNotNull { it.trim().toIntOrNull() }
     fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) { prefs(ctx).edit().putBoolean("eq_on", on).putString("eq_levels", levels.joinToString(",")).apply() }
 }
-
 object Library {
     @Volatile var songs: List<Song> = emptyList()
         private set
@@ -84,8 +83,40 @@ object Library {
     fun byId(id: Long): Song? = songs.firstOrNull { it.id == id }
     private fun clean(value: String?, fallback: String): String = value?.trim()?.takeIf { it.isNotEmpty() && it != "<unknown>" } ?: fallback
 
+    fun loadCache(ctx: Context): List<Song> {
+        if (songs.isNotEmpty()) return songs
+        try {
+            val raw = ctx.applicationContext.getSharedPreferences("carrusel", Context.MODE_PRIVATE).getString("song_cache", null) ?: return emptyList()
+            val arr = JSONArray(raw)
+            val list = ArrayList<Song>(arr.length())
+            val counts = LinkedHashMap<String, Int>()
+            for (i in 0 until arr.length()) {
+                val o = arr.getJSONObject(i)
+                val folder = o.getString("f")
+                counts[folder] = (counts[folder] ?: 0) + 1
+                list.add(Song(o.getLong("id"), o.getString("t"), o.getString("a"), o.getString("b"), o.getLong("d"), folder, Uri.parse(o.getString("u"))))
+            }
+            if (list.isNotEmpty()) {
+                songs = list
+                folders = counts.entries.map { it.key to it.value }.sortedBy { it.first.lowercase() }
+            }
+        } catch (_: Exception) {}
+        return songs
+    }
+
+    private fun saveCache(ctx: Context, list: List<Song>) {
+        try {
+            val arr = JSONArray()
+            for (s in list) {
+                arr.put(JSONObject().put("id", s.id).put("t", s.title).put("a", s.artist).put("b", s.album).put("d", s.durationMs).put("f", s.folder).put("u", s.uri.toString()))
+            }
+            ctx.applicationContext.getSharedPreferences("carrusel", Context.MODE_PRIVATE).edit().putString("song_cache", arr.toString()).apply()
+        } catch (_: Exception) {}
+    }
+
     fun scan(ctx: Context): List<Song> {
         val app = ctx.applicationContext
+        val cachedByUri = loadCache(app).associateBy { it.uri.toString() }
         val excluded = Store.excluded(app)
         val meta = Store.metaOverrides(app)
         val q29 = Build.VERSION.SDK_INT >= 29
@@ -120,34 +151,38 @@ object Library {
         val exts = setOf("mp3", "m4a", "flac", "wav", "ogg", "aac", "opus")
         val seenTitles = found.map { it.title.lowercase() }.toHashSet()
         val seenPaths = HashSet<String>()
-        val paths = ArrayList<String>()
+        val newPaths = ArrayList<String>()
 
         fun walk(d: File, depth: Int) {
             if (depth > 5 || !d.exists() || !d.canRead() || d.name == "Android") return
             d.listFiles()?.forEach { f ->
                 if (f.isDirectory) walk(f, depth + 1)
                 else if (f.isFile && f.extension.lowercase() in exts && f.length() > 30_000 && seenPaths.add(f.absolutePath)) {
-                    paths.add(f.absolutePath)
+                    val uri = Uri.fromFile(f)
                     val folder = f.parentFile?.name?.removePrefix(".") ?: "Música"
-                    var title = f.nameWithoutExtension
-                    var artist = "Artista desconocido"
-                    var album = folder
-                    var dur = 0L
-                    try {
-                        val mmr = MediaMetadataRetriever()
-                        mmr.setDataSource(f.absolutePath)
-                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }?.let { title = it.trim() }
-                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }?.let { artist = it.trim() }
-                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }?.let { album = it.trim() }
-                        dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
-                        mmr.release()
-                    } catch (_: Exception) {}
+                    val prev = cachedByUri[uri.toString()]
+                    var title = prev?.title ?: f.nameWithoutExtension
+                    var artist = prev?.artist ?: "Artista desconocido"
+                    var album = prev?.album ?: folder
+                    var dur = prev?.durationMs ?: 0L
+                    if (prev == null) {
+                        newPaths.add(f.absolutePath)
+                        try {
+                            val mmr = MediaMetadataRetriever()
+                            mmr.setDataSource(f.absolutePath)
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.takeIf { it.isNotBlank() }?.let { title = it.trim() }
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.takeIf { it.isNotBlank() }?.let { artist = it.trim() }
+                            mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.takeIf { it.isNotBlank() }?.let { album = it.trim() }
+                            dur = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+                            mmr.release()
+                        } catch (_: Exception) {}
+                    }
                     if (seenTitles.add(title.lowercase())) {
                         counts[folder] = (counts[folder] ?: 0) + 1
                         if (folder !in excluded) {
                             val id = f.absolutePath.hashCode().toLong()
                             val o = meta[id]
-                            found.add(Song(id, o?.first ?: title, o?.second ?: artist, o?.third ?: album, dur, folder, Uri.fromFile(f)))
+                            found.add(Song(id, o?.first ?: title, o?.second ?: artist, o?.third ?: album, dur, folder, uri))
                         }
                     }
                 }
@@ -156,11 +191,12 @@ object Library {
 
         try {
             walk(Environment.getExternalStorageDirectory(), 0)
-            if (paths.isNotEmpty()) MediaScannerConnection.scanFile(app, paths.toTypedArray(), null, null)
+            if (newPaths.isNotEmpty()) MediaScannerConnection.scanFile(app, newPaths.toTypedArray(), null, null)
         } catch (_: Exception) {}
 
         songs = found
         folders = counts.entries.map { it.key to it.value }.sortedBy { it.first.lowercase() }
+        saveCache(app, found)
         return found
     }
 }
