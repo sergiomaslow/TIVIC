@@ -44,15 +44,21 @@ class MainActivity : ComponentActivity() {
                     LocalConfiguration.current.orientation == Configuration.ORIENTATION_LANDSCAPE
                 var showPlayer by rememberSaveable { mutableStateOf(false) }
 
+                val audioPerm = if (Build.VERSION.SDK_INT >= 33) {
+                    Manifest.permission.READ_MEDIA_AUDIO
+                } else {
+                    Manifest.permission.READ_EXTERNAL_STORAGE
+                }
                 val wanted = if (Build.VERSION.SDK_INT >= 33) {
                     arrayOf(Manifest.permission.READ_MEDIA_AUDIO, Manifest.permission.POST_NOTIFICATIONS)
                 } else {
                     arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
                 }
+
                 val launcher = rememberLauncherForActivityResult(
                     ActivityResultContracts.RequestMultiplePermissions()
                 ) {
-                    if (ContextCompat.checkSelfPermission(ctx, wanted[0]) == PackageManager.PERMISSION_GRANTED) {
+                    if (ContextCompat.checkSelfPermission(ctx, audioPerm) == PackageManager.PERMISSION_GRANTED) {
                         controller.reload()
                     }
                 }
@@ -61,7 +67,7 @@ class MainActivity : ComponentActivity() {
                     val missing = wanted.filter {
                         ContextCompat.checkSelfPermission(ctx, it) != PackageManager.PERMISSION_GRANTED
                     }
-                    if (ContextCompat.checkSelfPermission(ctx, wanted[0]) == PackageManager.PERMISSION_GRANTED) {
+                    if (ContextCompat.checkSelfPermission(ctx, audioPerm) == PackageManager.PERMISSION_GRANTED) {
                         controller.reload()
                     }
                     if (missing.isNotEmpty()) launcher.launch(missing.toTypedArray())
@@ -70,7 +76,7 @@ class MainActivity : ComponentActivity() {
                 DisposableEffect(lifecycleOwner) {
                     val observer = LifecycleEventObserver { _, event ->
                         if (event == Lifecycle.Event.ON_RESUME) {
-                            if (ContextCompat.checkSelfPermission(ctx, wanted[0]) == PackageManager.PERMISSION_GRANTED) {
+                            if (ContextCompat.checkSelfPermission(ctx, audioPerm) == PackageManager.PERMISSION_GRANTED) {
                                 controller.reload()
                             }
                         }
@@ -100,4 +106,3 @@ class MainActivity : ComponentActivity() {
         super.onDestroy()
     }
 }
-
