@@ -37,9 +37,9 @@ jobs:
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
           mv *.xml app/src/main/res/drawable/ 2>/dev/null || true
 
-          # Redimensionar image_tivic.jpg a 512x512 PNG como icono principal
+          # Convertir image_tivic.jpg a icono PNG 512x512 con ImageMagick
           if [ -f image_tivic.jpg ]; then
-            python3 -c "from PIL import Image; img = Image.open('image_tivic.jpg').convert('RGBA').resize((512, 512)); img.save('app/src/main/res/mipmap-xxxhdpi/ic_launcher.png')"
+            convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           fi
 
           # Agregar busqueda directa en carpetas Music y Download dentro de Library.kt
