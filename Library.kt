@@ -2,8 +2,11 @@ package mx.carrusel.sonoro
 
 import android.content.ContentUris
 import android.content.Context
+import android.media.MediaMetadataRetriever
+import android.media.MediaScannerConnection
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import org.json.JSONArray
 import org.json.JSONObject
@@ -118,7 +121,7 @@ object Store {
     }
 }
 
-/** Lista de canciones del teléfono, leída del almacén de medios de Android. */
+/** Lista de canciones del teléfono, leída del almacén de medios de Android y carpetas locales. */
 object Library {
     @Volatile
     var songs: List<Song> = emptyList()
@@ -159,7 +162,7 @@ object Library {
             app.contentResolver.query(
                 collection,
                 projection,
-                "${MediaStore.Audio.Media.DURATION} >= 5000",
+                null,
                 null,
                 "${MediaStore.Audio.Media.TITLE} COLLATE LOCALIZED ASC",
             )?.use { c ->
@@ -171,6 +174,9 @@ object Library {
                 val iPath = c.getColumnIndexOrThrow(pathCol)
 
                 while (c.moveToNext()) {
+                    val dur = c.getLong(iDur)
+                    if (dur in 1..4999) continue // Ignora sonidos cortos de notificación
+
                     val id = c.getLong(iId)
                     val raw = c.getString(iPath) ?: ""
                     val folderRaw = if (q29) raw.trimEnd('/') else (File(raw).parent ?: "")
@@ -193,7 +199,7 @@ object Library {
                             title = title,
                             artist = artist,
                             album = album,
-                            durationMs = c.getLong(iDur),
+                            durationMs = dur,
                             folder = folder,
                             uri = ContentUris.withAppendedId(collection, id),
                         )
@@ -201,7 +207,11 @@ object Library {
                 }
             }
         } catch (_: Exception) {
-            // Sin permiso o sin almacén de medios disponible: se deja la lista vacía.
+        }
+
+        // Respaldo: si MediaStore devuelve vacío, busca archivos de audio directamente en el teléfono
+        if (found.isEmpty()) {
+            scanDirectFiles(app, excluded, meta, found, counts)
         }
 
         songs = found
@@ -209,9 +219,47 @@ object Library {
         return found
     }
 
-    private fun clean(value: String?, fallback: String): String {
-        if (value == null) return fallback
-        val v = value.trim()
-        return if (v.isEmpty() || v == "<unknown>") fallback else v
-    }
-}
+    private fun scanDirectFiles(
+        app: Context,
+        excluded: Set<String>,
+        meta: Map<Long, Triple<String, String, String>>,
+        found: ArrayList<Song>,
+        counts: LinkedHashMap<String, Int>,
+    ) {
+        val exts = setOf("mp3", "m4a", "flac", "wav", "ogg", "aac", "opus")
+        val root = Environment.getExternalStorageDirectory()
+        val pathsToIndex = ArrayList<String>()
+
+        fun walk(dir: File, depth: Int) {
+            if (depth > 5 || !dir.exists() || !dir.canRead()) return
+            val name = dir.name
+            if (name.startsWith(".") || name == "Android") return
+            val files = dir.listFiles() ?: return
+            for (f in files) {
+                if (f.isDirectory) {
+                    walk(f, depth + 1)
+                } else if (f.isFile && f.extension.lowercase() in exts && f.length() > 30_000) {
+                    pathsToIndex.add(f.absolutePath)
+                    val folder = f.parentFile?.name ?: "Música"
+                    counts[folder] = (counts[folder] ?: 0) + 1
+                    if (folder in excluded) continue
+
+                    val id = f.absolutePath.hashCode().toLong()
+                    var title = f.nameWithoutExtension
+                    var artist = "Artista desconocido"
+                    var album = folder
+                    var dur = 0L
+
+                    try {
+                        val mmr = MediaMetadataRetriever()
+                        mmr.setDataSource(f.absolutePath)
+                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_TITLE)?.let {
+                            if (it.isNotBlank()) title = it.trim()
+                        }
+                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ARTIST)?.let {
+                            if (it.isNotBlank()) artist = it.trim()
+                        }
+                        mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.let {
+                            if (it.isNotBlank()) album = it.trim()
+                        }
+                        
