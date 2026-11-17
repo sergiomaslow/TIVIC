@@ -79,7 +79,7 @@ jobs:
           }"""
               ts = ts.replace(old_p, new_p)
               open(tp, "w").write(ts)
-                        sp = "app/src/main/java/mx/carrusel/sonoro/Screens.kt"
+              sp = "app/src/main/java/mx/carrusel/sonoro/Screens.kt"
           ss = open(sp).read()
           if "topMenuOpen" not in ss:
               ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
