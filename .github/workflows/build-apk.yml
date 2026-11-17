@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Organizar proyecto, icono, escaneo y carrusel ancho
+      - name: 3. Organizar proyecto, icono, escaneo, carrusel ancho y sin parpadeo
         run: |
           mkdir -p app/src/main/java/mx/carrusel/sonoro
           mkdir -p app/src/main/res/values
@@ -42,7 +42,7 @@ jobs:
             convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           fi
 
-          # Ampliar el carrusel de lado a lado y cambiar titulo a TIVIC
+          # Ampliar el carrusel de lado a lado, cambiar titulo a TIVIC y evitar parpadeo
           for f in app/src/main/java/mx/carrusel/sonoro/*.kt; do
             sed -i 's/floor(p)\.toInt() - 4/floor(p).toInt() - 10/g' "$f"
             sed -i 's/ceil(p)\.toInt() + 4/ceil(p).toInt() + 10/g' "$f"
@@ -50,6 +50,9 @@ jobs:
             sed -i 's/0\.78f + (a - 1f) \* 0\.20f/0.85f + (a - 1f) * 0.28f/g' "$f"
             sed -i 's/(a - 3f)\.coerceIn(0f, 1f)/(a - 8.5f).coerceIn(0f, 1f)/g' "$f"
             sed -i 's/carrusel sonoro/TIVIC/Ig' "$f"
+            sed -i 's/abs(pos\.value - c\.index) > 0\.01f/abs(pos.value - c.index) > 0.15f/g' "$f"
+            sed -i 's/val song = items\[i\]/val song = items[i]\n                androidx.compose.runtime.key(song.id) {/g' "$f"
+            sed -i 's/\/\/ Encabezado/}\n\n            \/\/ Encabezado/g' "$f"
           done
 
           # Agregar busqueda directa en carpetas Music y Download dentro de Library.kt
