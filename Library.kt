@@ -262,4 +262,32 @@ object Library {
                         mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_ALBUM)?.let {
                             if (it.isNotBlank()) album = it.trim()
                         }
-                        
+                        val o = meta[id]
+if (o != null) {
+title = o.first
+artist = o.second
+album = o.third
+}
+found.add(
+Song(
+id = id,
+title = title,
+artist = artist,
+album = album,
+durationMs = dur,
+folder = folder,
+uri = Uri.fromFile(f),
+)
+)
+}
+}
+}
+try {
+walk(root, 0)
+if (pathsToIndex.isNotEmpty()) {
+MediaScannerConnection.scanFile(app, pathsToIndex.toTypedArray(), null, null)
+}
+} catch (_: Exception) {
+}
+}
+    }
