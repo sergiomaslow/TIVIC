@@ -145,14 +145,22 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 // Shuffle
-                PlayerControlButton(if (c.shuffle) Palette.Accent else Palette.Muted) { c.toggleShuffle() } {
-                    IconShuffle()
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).clickable { c.toggleShuffle() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconShuffle(if (c.shuffle) Palette.Accent else Palette.Muted)
                 }
 
-                // CORRECCIÓN: Llamada explícita con onClick
-                RoundButton(Glyph.Prev, 48.dp, accent = false, onClick = { c.previous() })
+                // Prev
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).clickable { c.previous() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlyphIcon(Glyph.Prev, 20.dp, Palette.Text)
+                }
                 
-                // Botón Play/Pause central
+                // Play/Pause
                 Box(
                     Modifier
                         .size(64.dp)
@@ -168,13 +176,21 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     )
                 }
                 
-                // CORRECCIÓN: Llamada explícita con onClick
-                RoundButton(Glyph.Next, 48.dp, accent = false, onClick = { c.next() })
+                // Next
+                Box(
+                    Modifier.size(48.dp).clip(CircleShape).clickable { c.next() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    GlyphIcon(Glyph.Next, 20.dp, Palette.Text)
+                }
 
                 // Repeat
                 val repOn = c.repeat != Player.REPEAT_MODE_OFF
-                PlayerControlButton(if (repOn) Palette.Accent else Palette.Muted) { c.cycleRepeat() } {
-                    IconRepeat(repOn && c.repeat == Player.REPEAT_MODE_ONE)
+                Box(
+                    Modifier.size(40.dp).clip(CircleShape).clickable { c.cycleRepeat() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    IconRepeat(repOn && c.repeat == Player.REPEAT_MODE_ONE, if (repOn) Palette.Accent else Palette.Muted)
                 }
             }
 
@@ -212,18 +228,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 }
 
 @Composable
-fun PlayerControlButton(tint: Color, onClick: () -> Unit, content: @Composable () -> Unit) {
-    Box(
-        Modifier.size(40.dp).clip(CircleShape).clickable { onClick() },
-        contentAlignment = Alignment.Center
-    ) {
-        content()
-    }
-}
-
-@Composable
-fun IconShuffle() {
-    val tint = Palette.Muted
+fun IconShuffle(tint: Color) {
     Canvas(Modifier.size(20.dp)) {
         val w = size.width; val h = size.height
         val st = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
@@ -233,8 +238,7 @@ fun IconShuffle() {
 }
 
 @Composable
-fun IconRepeat(one: Boolean) {
-    val tint = Palette.Muted
+fun IconRepeat(one: Boolean, tint: Color) {
     Canvas(Modifier.size(20.dp)) {
         val w = size.width; val h = size.height
         val st = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
@@ -283,16 +287,5 @@ fun GlyphIcon(glyph: Glyph, size: androidx.compose.ui.unit.Dp, color: Color) {
                 drawRect(color, Offset(w * 0.19f, h * 0.22f), androidx.compose.ui.geometry.Size(w * 0.09f, h * 0.56f))
             }
         }
-    }
-}
-
-@Composable
-fun RoundButton(glyph: Glyph, size: androidx.compose.ui.unit.Dp, accent: Boolean = false, onClick: () -> Unit) {
-    val tint = if (accent) Palette.Accent else Palette.Text
-    Box(
-        modifier = Modifier.size(size).clip(CircleShape).clickable { onClick() },
-        contentAlignment = Alignment.Center,
-    ) {
-        GlyphIcon(glyph, size * 0.4f, tint)
     }
 }
