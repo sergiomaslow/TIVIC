@@ -21,15 +21,17 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -41,6 +43,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -59,6 +62,9 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
     var newList by remember { mutableStateOf<Song?>(null) }
     var newListOpen by remember { mutableStateOf(false) }
     var edit by remember { mutableStateOf<Song?>(null) }
+    
+    val appCtx = LocalContext.current
+    var topMenuOpen by remember { mutableStateOf(false) }
 
     Column(
         Modifier
@@ -66,39 +72,37 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        // Encabezado (TIVIC + Menú)
+        // Encabezado
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp),
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("TIVIC", style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Palette.Accent))
+            Text("TIVIC", style = TextStyle(fontSize = 26.sp, fontWeight = FontWeight.Bold, color = Palette.Accent))
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label(if (c.scanning) "buscando…" else "${c.songs.size} PISTAS", color = Palette.Muted)
-                Spacer(Modifier.width(12.dp))
-                // Menú de 3 puntos (Tema e Idioma)
+                Spacer(Modifier.width(10.dp))
                 Box {
-                    var topMenuOpen by remember { mutableStateOf(false) }
                     Icon(
                         Icons.Default.MoreVert,
                         contentDescription = "Menu",
                         tint = Palette.Text,
                         modifier = Modifier.clickable { topMenuOpen = true }
                     )
-                    androidx.compose.material3.DropdownMenu(
+                    DropdownMenu(
                         expanded = topMenuOpen,
                         onDismissRequest = { topMenuOpen = false },
                         modifier = Modifier.background(Palette.Surface)
                     ) {
-                        androidx.compose.material3.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text(if (AppPrefs.dark) AppPrefs.tr("☀ Modo Claro", "☀ Light Mode") else AppPrefs.tr("🌙 Modo Oscuro", "🌙 Dark Mode"), color = Palette.Text) },
-                            onClick = { AppPrefs.setDark(androidx.compose.ui.platform.LocalContext.current, !AppPrefs.dark); topMenuOpen = false }
+                            onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false }
                         )
-                        androidx.compose.material3.DropdownMenuItem(
+                        DropdownMenuItem(
                             text = { Text(if (AppPrefs.lang == "es") "🌐 Idioma: Español → English" else "🌐 Language: English → Español", color = Palette.Text) },
-                            onClick = { AppPrefs.setLang(androidx.compose.ui.platform.LocalContext.current, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false }
+                            onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false }
                         )
                     }
                 }
@@ -121,22 +125,22 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                 value = query,
                 onValueChange = { query = it },
                 singleLine = true,
-                textStyle = TextStyle(color = Palette.Text, fontSize = 15.sp),
+                textStyle = TextStyle(color = Palette.Text, fontSize = 14.sp),
                 cursorBrush = SolidColor(Palette.Accent),
                 modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
-                    if (query.isEmpty()) Text("Buscar...", color = Palette.Muted, fontSize = 15.sp)
+                    if (query.isEmpty()) Text("Buscar", color = Palette.Muted, fontSize = 14.sp)
                     inner()
                 },
             )
         }
 
-        // Pestañas (Chips tipo píldora)
+        // Pestañas (Chips)
         Row(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 20.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             val names = listOf(
                 AppPrefs.tr("Canciones", "Songs"),
@@ -152,14 +156,14 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                             tab = i
                             openList = null
                         }
-                        .padding(horizontal = 16.dp, vertical = 8.dp)
+                        .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
                     Text(
                         name.uppercase(),
                         style = TextStyle(
                             color = if (tab == i) Color.White else Palette.Muted,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     )
                 }
@@ -448,15 +452,14 @@ private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Un
                 Modifier
                     .fillMaxWidth()
                     .clickable { c.play(list, i) }
-                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 4.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Tarjeta de la canción
                 Row(
                     Modifier
                         .fillMaxWidth()
                         .clip(RoundedCornerShape(12.dp))
-                        .background(if (active) Palette.Accent.copy(alpha = 0.1f) else Color.Transparent)
+                        .background(if (active) Palette.Accent.copy(alpha = 0.15f) else Color.Transparent)
                         .padding(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
@@ -468,7 +471,7 @@ private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Un
                             style = TextStyle(
                                 color = if (active) Palette.Accent else Palette.Text,
                                 fontSize = 16.sp,
-                                fontWeight = FontWeight.SemiBold
+                                fontWeight = FontWeight.Bold
                             ),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
@@ -518,7 +521,6 @@ fun MiniPlayer(c: PlayerController, onOpen: () -> Unit) {
                 Text(s.title, style = TextStyle(color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.artist, style = TextStyle(color = Palette.Muted, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            // Botón play/pause del miniplayer
             Box(
                 Modifier.size(40.dp).clip(CircleShape).background(Palette.Accent).clickable { c.toggle() },
                 contentAlignment = Alignment.Center
@@ -526,7 +528,6 @@ fun MiniPlayer(c: PlayerController, onOpen: () -> Unit) {
                 GlyphIcon(if (c.playing) Glyph.Pause else Glyph.Play, 20.dp, Palette.Bg)
             }
             Spacer(Modifier.width(12.dp))
-            // Botón next
             Box(
                 Modifier.size(40.dp).clip(CircleShape).clickable { c.next() },
                 contentAlignment = Alignment.Center
