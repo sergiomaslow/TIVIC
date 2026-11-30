@@ -96,14 +96,12 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 5. MainActivity - Restaurar menú de opciones + Superposición con animación
+# 5. MainActivity
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
-    
     if "import androidx.compose.foundation.layout.fillMaxSize" not in ma:
         ma = ma.replace("import androidx.compose.runtime.DisposableEffect", "import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.runtime.DisposableEffect")
     
-    # Reemplazar el bloque when sin perder el BackHandler
     old_block = re.search(r"when \{\s*landscape -> CoverFlowScreen\(controller\)\s*showPlayer -> PlayerScreen\(controller\) \{ showPlayer = false \}\s*else -> HomeScreen\(controller\) \{ showPlayer = true \}\s*\}", ma, re.S)
     if old_block:
         new_block = """if (landscape) {
@@ -124,11 +122,9 @@ if os.path.exists("MainActivity.kt"):
         ma = ma.replace(old_block.group(0), new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 6. Screens.kt - Restaurar menú de 3 puntitos (Tema e Idioma) + Guardar scroll
+# 6. Screens.kt
 if os.path.exists("Screens.kt"):
     ss = open("Screens.kt").read()
-    
-    # Restaurar el menú superior con los 3 puntitos
     if "topMenuOpen" not in ss:
         ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
         old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S)
@@ -154,7 +150,6 @@ if os.path.exists("Screens.kt"):
             ss = ss.replace('listOf("Canciones", "Playlists", "Carpetas")', 'listOf(AppPrefs.tr("Canciones", "Songs"), AppPrefs.tr("Playlists", "Playlists"), AppPrefs.tr("Carpetas", "Folders"))')
         open("Screens.kt", "w").write(ss)
 
-    # Guardar posición del scroll
     ss = open("Screens.kt").read()
     if "songListState" not in ss:
         if "import androidx.compose.runtime.LaunchedEffect" not in ss:
@@ -171,7 +166,7 @@ if os.path.exists("Screens.kt"):
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - Swipe Horizontal Restringido y Sin interferencias
+# 7. PlayerScreen.kt - EVITAR EL CONFLICTO DE SINCRONIZACIÓN
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
     if "HorizontalPager" not in ps:
@@ -185,13 +180,15 @@ if os.path.exists("PlayerScreen.kt"):
     var panel by remember { mutableIntStateOf(0) }
     val pagerState = rememberPagerState(pageCount = { c.songs.size })
     
+    // Sincronizar SOLO si la canción cambió desde fuera (desde la lista o botones)
     LaunchedEffect(c.index) {
-        if (c.index in 0 until c.songs.size) {
-            pagerState.animateScrollToPage(c.index)
+        if (c.index in 0 until c.songs.size && pagerState.currentPage != c.index) {
+            pagerState.scrollToPage(c.index)
         }
     }
+    // Sincronizar SOLO cuando el usuario desliza manualmente la carátula
     LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != c.index) {
+        if (pagerState.currentPage != c.index && !pagerState.isScrollInProgress) {
             c.skipTo(pagerState.currentPage)
         }
     }"""
