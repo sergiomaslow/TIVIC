@@ -133,16 +133,12 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Modificar MainActivity para superponer pantallas y mantener estado
+          # 5. Modificar MainActivity - Navegación conservadora (sin AnimatedVisibility)
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
-              if "showPlayer -> PlayerScreen" in ma:
-                  old_block = """when {
-                    landscape -> CoverFlowScreen(controller)
-                    showPlayer -> PlayerScreen(controller) { showPlayer = false }
-                    else -> HomeScreen(controller) { showPlayer = true }
-                }"""
-                  new_block = """if (landscape) {
+              # Revertir al when básico si se inyectó el Box
+              if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
+                  old_block = """if (landscape) {
                     CoverFlowScreen(controller)
                 } else {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -160,10 +156,15 @@ jobs:
                         }
                     }
                 }"""
+                  new_block = """when {
+                    landscape -> CoverFlowScreen(controller)
+                    showPlayer -> PlayerScreen(controller) { showPlayer = false }
+                    else -> HomeScreen(controller) { showPlayer = true }
+                }"""
                   ma = ma.replace(old_block, new_block)
-                  open("MainActivity.kt", "w").write(ma)
+              open("MainActivity.kt", "w").write(ma)
 
-          # 6. Ajustes de Pantallas (Screens.kt) - MANTENER POSICIÓN DEL SCROLL
+          # 6. Ajustes de Pantallas (Screens.kt) - SCROLL INTELIGENTE (Solo va a la canción actual al inicio)
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -203,11 +204,21 @@ jobs:
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               // rememberSaveable mantiene la posición del scroll aunque la pantalla se reconstruya
               val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
+              var isFirstLoad by remember { mutableStateOf(true) }
+              val activeSongId = c.current?.id
+              
+              LaunchedEffect(activeSongId) {
+                  if (activeSongId != null && isFirstLoad) {
+                      val idx = list.indexOfFirst { it.id == activeSongId }
+                      if (idx >= 0) songListState.scrollToItem((idx - 2).coerceAtLeast(0))
+                      isFirstLoad = false
+                  }
+              }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 7. Ajustes del Reproductor (PlayerScreen.kt) - QUITAR GESTOS MANUALES
+          # 7. Ajustes del Reproductor (PlayerScreen.kt) - QUITAR GESTOS (Volver a lo básico)
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
@@ -236,7 +247,7 @@ jobs:
                           }""", ps, flags=re.S)
                   open("PlayerScreen.kt", "w").write(ps)
 
-          # Limpiar la lógica anterior de drag en PlayerScreen para que AnimatedVisibility tome el control
+          # Limpiar la lógica de drag si existe
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if "detectVerticalDragGestures" in ps:
