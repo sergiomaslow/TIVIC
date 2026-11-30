@@ -1,24 +1,44 @@
 package mx.carrusel.sonoro
 
+import android.content.Context
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import android.content.Context
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.runtime.LaunchedEffect
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 object AppPrefs {
-    var dark by mutableStateOf(true) // Por defecto oscuro como en tu imagen
+    var dark by mutableStateOf(true)
     var lang by mutableStateOf("es")
 
     fun load(ctx: Context) {
@@ -38,21 +58,21 @@ object AppPrefs {
 }
 
 object Palette {
-    // Modo Oscuro (Basado en tu nueva imagen)
-    val BgDark = Color(0xFF121212) // Fondo oscuro casi negro
-    val SurfaceDark = Color(0xFF1E1E1E) // Superficie un poco más clara
-    val LineDark = Color(0xFF333333) // Líneas sutiles
+    // Modo Oscuro
+    val BgDark = Color(0xFF121212)
+    val SurfaceDark = Color(0xFF1E1E1E)
+    val LineDark = Color(0xFF333333)
     val TextDark = Color(0xFFFFFFFF)
     val MutedDark = Color(0xFFA0A0A0)
-    val AccentDark = Color(0xFF4FC3F7) // Azul eléctrico (Cyan claro)
+    val AccentDark = Color(0xFF4FC3F7)
 
-    // Modo Claro (Basado en tu primera imagen)
-    val BgLight = Color(0xFFF7F9FC) // Blanco azulado muy suave
+    // Modo Claro
+    val BgLight = Color(0xFFF7F9FC)
     val SurfaceLight = Color(0xFFFFFFFF)
     val LineLight = Color(0xFFE0E0E0)
     val TextLight = Color(0xFF1E1E1E)
     val MutedLight = Color(0xFF757575)
-    val AccentLight = Color(0xFF0288D1) // Azul un poco más oscuro para contraste
+    val AccentLight = Color(0xFF0288D1)
 
     val Bg get() = if (AppPrefs.dark) BgDark else BgLight
     val Surface get() = if (AppPrefs.dark) SurfaceDark else SurfaceLight
@@ -82,7 +102,6 @@ fun AppTheme(content: @Composable () -> Unit) {
     MaterialTheme(colorScheme = cs, content = content)
 }
 
-// Letra redonda y limpia (parecida a la de la imagen)
 fun thin(size: TextUnit, color: Color = Palette.Text) = TextStyle(
     fontWeight = FontWeight.Normal,
     fontSize = size,
@@ -101,4 +120,68 @@ fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(
 fun formatTime(ms: Long): String {
     val total = if (ms < 0) 0L else ms / 1000
     return "${total / 60}:${(total % 60).toString().padStart(2, '0')}"
+}
+
+@Composable
+fun Label(text: String, color: Color = Palette.Muted, modifier: Modifier = Modifier) {
+    Text(text.uppercase(), style = mono(10.sp, color), modifier = modifier)
+}
+
+@Composable
+fun Chip(text: String, active: Boolean = false, onClick: () -> Unit) {
+    val color = if (active) Palette.Accent else Palette.Muted
+    Box(
+        modifier = Modifier
+            .clip(RoundedCornerShape(50))
+            .border(1.dp, if (active) Palette.Accent else Palette.Line, RoundedCornerShape(50))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text.uppercase(),
+            style = mono(10.sp, color),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+        )
+    }
+}
+
+@Composable
+fun CoverArt(song: Song?, modifier: Modifier = Modifier, corner: Dp = 6.dp) {
+    val ctx = LocalContext.current
+    val bmp by produceState<ImageBitmap?>(initialValue = null, song?.id) {
+        value = null
+        if (song != null) {
+            value = withContext(Dispatchers.IO) { Art.load(ctx, song)?.asImageBitmap() }
+        }
+    }
+    val shape = RoundedCornerShape(corner)
+    val image = bmp
+    if (image != null) {
+        Image(
+            bitmap = image,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.clip(shape),
+        )
+    } else {
+        val h = hueFor(song)
+        Box(
+            modifier = modifier
+                .clip(shape)
+                .background(
+                    Brush.linearGradient(
+                        listOf(Color.hsv(h, 0.55f, 0.50f), Color.hsv((h + 50f) % 360f, 0.70f, 0.16f))
+                    )
+                ),
+            contentAlignment = Alignment.Center,
+        ) {
+            val letter = song?.title?.trim()?.take(1)?.uppercase() ?: ""
+            Text(letter, style = thin(40.sp, Color(0xCCFFFFFF)))
+        }
+    }
+}
+
+private fun hueFor(song: Song?): Float {
+    if (song == null) return 200f
+    return ((song.album.hashCode() and 0x7fffffff) % 360).toFloat()
 }
