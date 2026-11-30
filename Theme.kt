@@ -24,12 +24,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.TextStyle
@@ -43,7 +41,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object AppPrefs {
-    var dark by mutableStateOf(false) // Por defecto claro como en tu imagen
+    var dark by mutableStateOf(false)
     var lang by mutableStateOf("es")
 
     fun load(ctx: Context) {
@@ -51,33 +49,36 @@ object AppPrefs {
         dark = p.getBoolean("dark_theme", false)
         lang = p.getString("app_lang", "es") ?: "es"
     }
+
     fun setDark(ctx: Context, v: Boolean) {
         dark = v
         ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putBoolean("dark_theme", v).apply()
     }
+
     fun setLang(ctx: Context, v: String) {
         lang = v
         ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putString("app_lang", v).apply()
     }
+
     fun tr(es: String, en: String) = if (lang == "en") en else es
 }
 
 object Palette {
-    // Colores basados en tu captura (Blanco/Crema y Azul)
-    val BgLight = Color(0xFFFDFBF7) // Blanco crema
+    // Modo Claro: azul intenso
+    val BgLight = Color(0xFFFDFBF7)
     val SurfaceLight = Color(0xFFFFFFFF)
     val LineLight = Color(0xFFE0E0E0)
-    val TextLight = Color(0xFF222222) // Casi negro
+    val TextLight = Color(0xFF222222)
     val MutedLight = Color(0xFF888888)
-    val AccentLight = Color(0xFF0066CC) // Azul del botón
+    val AccentLight = Color(0xFF005BB5)
 
-    // Modo Oscuro (por si lo activas)
+    // Modo Oscuro: azul claro
     val BgDark = Color(0xFF121212)
     val SurfaceDark = Color(0xFF1E1E1E)
     val LineDark = Color(0xFF333333)
     val TextDark = Color(0xFFFFFFFF)
     val MutedDark = Color(0xFFA0A0A0)
-    val AccentDark = Color(0xFF4FC3F7)
+    val AccentDark = Color(0xFF64B5F6)
 
     val Bg get() = if (AppPrefs.dark) BgDark else BgLight
     val Surface get() = if (AppPrefs.dark) SurfaceDark else SurfaceLight
@@ -92,9 +93,21 @@ fun AppTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { AppPrefs.load(ctx) }
     val cs = if (AppPrefs.dark) {
-        darkColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface, onBackground = Palette.Text, onSurface = Palette.Text)
+        darkColorScheme(
+            primary = Palette.Accent,
+            background = Palette.Bg,
+            surface = Palette.Surface,
+            onBackground = Palette.Text,
+            onSurface = Palette.Text
+        )
     } else {
-        lightColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface, onBackground = Palette.Text, onSurface = Palette.Text)
+        lightColorScheme(
+            primary = Palette.Accent,
+            background = Palette.Bg,
+            surface = Palette.Surface,
+            onBackground = Palette.Text,
+            onSurface = Palette.Text
+        )
     }
     MaterialTheme(colorScheme = cs, content = content)
 }
