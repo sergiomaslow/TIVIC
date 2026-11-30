@@ -8,80 +8,7 @@ for p in glob.glob("*.kt"):
     s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
     open(p, "w").write(s)
 
-# 2. Inyectar imports en Screens.kt (A la fuerza)
-if os.path.exists("Screens.kt"):
-    ss = open("Screens.kt").read()
-    if "import androidx.compose.material.icons.filled.Pause" not in ss:
-        ss = ss.replace("package mx.carrusel.sonoro", "package mx.carrusel.sonoro\nimport androidx.compose.material.icons.filled.Pause\nimport androidx.compose.material.icons.filled.SkipNext")
-    open("Screens.kt", "w").write(ss)
-
-# 3. REPARAR PlayerScreen.kt COMPLETO (Sobrescribir el bloque de las pestañas)
-if os.path.exists("PlayerScreen.kt"):
-    ps = open("PlayerScreen.kt").read()
-    
-    # Asegurar imports
-    if "import androidx.compose.material.icons.filled.Lyrics" not in ps:
-        ps = ps.replace("package mx.carrusel.sonoro", "package mx.carrusel.sonoro\nimport androidx.compose.material.icons.filled.Lyrics\nimport androidx.compose.material.icons.filled.Tune\nimport androidx.compose.material.icons.filled.Timer\nimport androidx.compose.material.icons.filled.FormatListBulleted")
-    
-    # Quitar cualquier bloque de "val tabs" o "forEach" anterior que esté roto
-    ps = re.sub(r"val tabs = listOf\(.*?\)\n\s*tabs\.forEach \{.*?\n\s*\}\n", "", ps, flags=re.S)
-    
-    # Insertar un bloque de pestañas NUEVO Y LIMPIO justo antes del último Spacer o llave de cierre
-    # Buscamos el final de la Row de botones de control para meter las pestañas ahí.
-    new_tabs = """
-            Spacer(Modifier.height(32.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                // Botón Cola
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { panel = if (panel == 1) 0 else 1 }) {
-                    Box(Modifier.size(28.dp).background(if (panel == 1) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.FormatListBulleted, contentDescription = "Cola", tint = if (panel == 1) Palette.Accent else Palette.Muted, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("COLA", style = TextStyle(color = if (panel == 1) Palette.Accent else Palette.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold))
-                }
-                // Botón Letra
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { panel = if (panel == 2) 0 else 2 }) {
-                    Box(Modifier.size(28.dp).background(if (panel == 2) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Lyrics, contentDescription = "Letra", tint = if (panel == 2) Palette.Accent else Palette.Muted, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("LETRA", style = TextStyle(color = if (panel == 2) Palette.Accent else Palette.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold))
-                }
-                // Botón EQ
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { panel = if (panel == 3) 0 else 3 }) {
-                    Box(Modifier.size(28.dp).background(if (panel == 3) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Tune, contentDescription = "EQ", tint = if (panel == 3) Palette.Accent else Palette.Muted, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("EQ", style = TextStyle(color = if (panel == 3) Palette.Accent else Palette.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold))
-                }
-                // Botón Temporizador
-                Column(horizontalAlignment = Alignment.CenterHorizontally, modifier = Modifier.clickable { panel = if (panel == 4) 0 else 4 }) {
-                    Box(Modifier.size(28.dp).background(if (panel == 4) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Default.Timer, contentDescription = "Temporizador", tint = if (panel == 4) Palette.Accent else Palette.Muted, modifier = Modifier.size(18.dp))
-                    }
-                    Spacer(Modifier.height(6.dp))
-                    Text("TEMPORIZADOR", style = TextStyle(color = if (panel == 4) Palette.Accent else Palette.Muted, fontSize = 9.sp, fontWeight = FontWeight.Bold))
-                }
-            }
-            Spacer(Modifier.height(16.dp))
-"""
-
-    # Insertamos este bloque antes del último cierre de la columna
-    # Buscamos el cierre de los controles inferiores
-    target_insert = """            Spacer(Modifier.height(32.dp))
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                val tabs = listOf("""
-    if target_insert in ps:
-        # Si encuentra el bloque roto, lo reemplaza entero por el nuevo
-        ps = re.sub(r"Spacer\(Modifier\.height\(32\.dp\)\).*?Spacer\(Modifier\.height\(16\.dp\)\)", new_tabs, ps, flags=re.S)
-    else:
-        # Si no encuentra el bloque roto, se lo inyecta antes del último cierre
-        ps = ps.replace("Spacer(Modifier.height(16.dp))\n        }\n    }\n}", "Spacer(Modifier.height(16.dp))\n" + new_tabs + "\n        }\n    }\n}")
-
-    open("PlayerScreen.kt", "w").write(ps)
-
-# 4. Ajustes al CoverFlow
+# 2. Ajustes al CoverFlow
 if os.path.exists("CoverFlow.kt"):
     s = open("CoverFlow.kt").read()
     s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
@@ -91,7 +18,7 @@ if os.path.exists("CoverFlow.kt"):
     s = s.replace("// Encabezado", "}\n\n            // Encabezado")
     open("CoverFlow.kt", "w").write(s)
 
-# 5. Controller
+# 3. Controller
 if os.path.exists("Controller.kt"):
     cs = open("Controller.kt").read()
     if "restoreLastSongIfNeeded" not in cs:
@@ -131,7 +58,7 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 6. Media
+# 4. Media (Descarga de carátulas)
 if os.path.exists("Media.kt"):
     media = open("Media.kt").read()
     if "import java.net.URL" not in media:
