@@ -18,45 +18,7 @@ if os.path.exists("CoverFlow.kt"):
     s = s.replace("// Encabezado", "}\n\n            // Encabezado")
     open("CoverFlow.kt", "w").write(s)
 
-# 3. Ajustes de Tema (Theme.kt)
-if os.path.exists("Theme.kt"):
-    ts = open("Theme.kt").read()
-    ts = ts.replace('fontWeight = FontWeight.Light,', 'fontWeight = FontWeight.Bold,')
-    ts = ts.replace('fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,', 'fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,\n    fontWeight = FontWeight.SemiBold,')
-
-    if "AppPrefs" not in ts:
-        ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
-        old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S)
-        if old_p:
-            new_p = """object AppPrefs {
-    var dark by mutableStateOf(true)
-    var lang by mutableStateOf("es")
-    fun load(ctx: Context) { val p = ctx.applicationContext.getSharedPreferences("carrusel", 0); dark = p.getBoolean("dark_theme", true); lang = p.getString("app_lang", "es") ?: "es" }
-    fun setDark(ctx: Context, v: Boolean) { dark = v; ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putBoolean("dark_theme", v).apply() }
-    fun setLang(ctx: Context, v: String) { lang = v; ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putString("app_lang", v).apply() }
-    fun tr(es: String, en: String) = if (lang == "en") en else es
-}
-object Palette {
-    val Bg get() = if (AppPrefs.dark) Color(0xFF06070B) else Color(0xFFF4F6FA)
-    val Surface get() = if (AppPrefs.dark) Color(0xFF0E1118) else Color(0xFFFFFFFF)
-    val Line get() = if (AppPrefs.dark) Color(0xFF1D2430) else Color(0xFFD5DCE6)
-    val Text get() = if (AppPrefs.dark) Color(0xFFECF0F6) else Color(0xFF10141D)
-    val Muted get() = if (AppPrefs.dark) Color(0xFF7A8699) else Color(0xFF5C6678)
-    val Accent get() = if (AppPrefs.dark) Color(0xFF5CF2FF) else Color(0xFF0077CC)
-    val Accent2 get() = if (AppPrefs.dark) Color(0xFF9B7BFF) else Color(0xFF6B4EFF)
-}
-@Composable
-fun AppTheme(content: @Composable () -> Unit) {
-    val ctx = LocalContext.current
-    LaunchedEffect(Unit) { AppPrefs.load(ctx) }
-    val cs = if (AppPrefs.dark) darkColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
-             else lightColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
-    MaterialTheme(colorScheme = cs, content = content)
-}"""
-            ts = ts.replace(old_p.group(0), new_p)
-            open("Theme.kt", "w").write(ts)
-
-# 4. Ajustes del Controlador (Controller.kt)
+# 3. Ajustes del Controlador (Controller.kt)
 if os.path.exists("Controller.kt"):
     cs = open("Controller.kt").read()
     if "restoreLastSongIfNeeded" not in cs:
@@ -96,7 +58,7 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 5. MainActivity
+# 4. MainActivity (Mantener superposición fluida)
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
     if "import androidx.compose.foundation.layout.fillMaxSize" not in ma:
@@ -122,7 +84,7 @@ if os.path.exists("MainActivity.kt"):
         ma = ma.replace(old_block.group(0), new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 6. Screens.kt
+# 5. Screens.kt (Menú de 3 puntos, scroll sin recargas y traducciones)
 if os.path.exists("Screens.kt"):
     ss = open("Screens.kt").read()
     if "topMenuOpen" not in ss:
@@ -166,67 +128,7 @@ if os.path.exists("Screens.kt"):
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - GESTO DE DESLIZAR DIRECTO (Sin HorizontalPager)
-if os.path.exists("PlayerScreen.kt"):
-    ps = open("PlayerScreen.kt").read()
-    
-    # Limpiar HorizontalPager si quedó algo
-    ps = re.sub(r"import androidx\.compose\.foundation\.pager\.HorizontalPager\n", "", ps)
-    ps = re.sub(r"import androidx\.compose\.foundation\.pager\.rememberPagerState\n", "", ps)
-    ps = re.sub(r"val pagerState = rememberPagerState.*?\n\n", "", ps, flags=re.S)
-    ps = re.sub(r"LaunchedEffect\(c\.index\) \{.*?\n    \}\n", "", ps, flags=re.S)
-    ps = re.sub(r"LaunchedEffect\(pagerState\.currentPage\) \{.*?\n    \}\n", "", ps, flags=re.S)
-    
-    if "detectHorizontalDragGestures" not in ps:
-        ps = ps.replace(
-            "import androidx.compose.foundation.background",
-            "import androidx.compose.foundation.background\nimport androidx.compose.foundation.gestures.detectHorizontalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
-        )
-        ps = ps.replace(
-            "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
-            """fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
-    var panel by remember { mutableIntStateOf(0) }
-    var dragAmount by remember { mutableFloatStateOf(0f) }"""
-        )
-        
-        # Reemplazar el CoverArt para añadirle el gesto
-        old_cover = re.search(r"else -> CoverArt\(\s*s,\s*Modifier\s*\.fillMaxWidth\(0\.74f\)\s*\.aspectRatio\(1f\),\s*8\.dp,\s*\)", ps, re.S)
-        if old_cover:
-            new_cover = """else -> CoverArt(
-                    s,
-                    Modifier
-                        .fillMaxWidth(0.74f)
-                        .aspectRatio(1f)
-                        .pointerInput(Unit) {
-                            detectHorizontalDragGestures(
-                                onDragEnd = {
-                                    if (dragAmount > 150f) {
-                                        c.previous()
-                                    } else if (dragAmount < -150f) {
-                                        c.next()
-                                    }
-                                    dragAmount = 0f
-                                },
-                                onHorizontalDrag = { change, drag ->
-                                    change.consume()
-                                    dragAmount += drag
-                                }
-                            )
-                        },
-                    8.dp,
-                )"""
-            ps = ps.replace(old_cover.group(0), new_cover)
-        open("PlayerScreen.kt", "w").write(ps)
-
-    ps = open("PlayerScreen.kt").read()
-    ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
-    ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
-    ps = ps.replace('val names = listOf("Cola", "Letra", "EQ", "Temporizador")', 'val names = listOf(AppPrefs.tr("Cola", "Queue"), AppPrefs.tr("Letra", "Lyrics"), "EQ", AppPrefs.tr("Temporizador", "Sleep Timer"))')
-    ps = ps.replace('s?.title ?: "Nada en reproducción"', 's?.title ?: AppPrefs.tr("Nada en reproducción", "Nothing playing")')
-    ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
-    open("PlayerScreen.kt", "w").write(ps)
-
-# 8. Panels.kt
+# 6. Panels.kt (Traducciones y letras inteligentes)
 if os.path.exists("Panels.kt"):
     pans = open("Panels.kt").read()
     pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
@@ -256,7 +158,7 @@ if os.path.exists("Panels.kt"):
         )
     open("Panels.kt", "w").write(pans)
 
-# 9. Media.kt
+# 7. Media.kt (Descarga de carátulas)
 if os.path.exists("Media.kt"):
     media = open("Media.kt").read()
     if "import java.net.URL" not in media:
