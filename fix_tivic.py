@@ -56,7 +56,7 @@ fun AppTheme(content: @Composable () -> Unit) {
             ts = ts.replace(old_p.group(0), new_p)
             open("Theme.kt", "w").write(ts)
 
-# 4. Ajustes del Controlador (Controller.kt) - Restaurar última canción
+# 4. Ajustes del Controlador (Controller.kt)
 if os.path.exists("Controller.kt"):
     cs = open("Controller.kt").read()
     if "restoreLastSongIfNeeded" not in cs:
@@ -96,11 +96,12 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 5. MainActivity - Volver a la navegación básica (sin Box ni AnimatedVisibility)
+# 5. MainActivity - Superposición con animación para evitar recargas
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
-    if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
-        old_block = """if (landscape) {
+    old_block = re.search(r"when \{\s*landscape -> CoverFlowScreen\(controller\)\s*showPlayer -> PlayerScreen\(controller\) \{ showPlayer = false \}\s*else -> HomeScreen\(controller\) \{ showPlayer = true \}\s*\}", ma, re.S)
+    if old_block:
+        new_block = """if (landscape) {
                     CoverFlowScreen(controller)
                 } else {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
@@ -115,15 +116,10 @@ if os.path.exists("MainActivity.kt"):
                         }
                     }
                 }"""
-        new_block = """when {
-                    landscape -> CoverFlowScreen(controller)
-                    showPlayer -> PlayerScreen(controller) { showPlayer = false }
-                    else -> HomeScreen(controller) { showPlayer = true }
-                }"""
-        ma = ma.replace(old_block, new_block)
+        ma = ma.replace(old_block.group(0), new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 6. Screens.kt - Guardar posición de la lista y centrar en canción actual
+# 6. Screens.kt - Recordar posición
 if os.path.exists("Screens.kt"):
     ss = open("Screens.kt").read()
     if "songListState" not in ss:
@@ -137,55 +133,56 @@ if os.path.exists("Screens.kt"):
     LazyColumn(Modifier.fillMaxSize()) {""",
             """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
     val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
-    val activeSongId = c.current?.id
-    LaunchedEffect(activeSongId) {
-        if (activeSongId != null) {
-            val idx = list.indexOfFirst { it.id == activeSongId }
-            if (idx >= 0) songListState.scrollToItem((idx - 2).coerceAtLeast(0))
-        }
-    }
     LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - Restaurar al original (Quitar gestos de deslizar que rompen el swipe)
+# 7. PlayerScreen.kt - Swipe Horizontal Nativo (HorizontalPager)
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
-    # Asegurarnos de que no queden restos de dragDown o pointerInput en el header
-    ps = re.sub(r"var dragDown by remember \{ mutableFloatStateOf\(0f\) \}\n", "", ps)
-    ps = re.sub(r"import androidx\.compose\.foundation\.gestures\.detectVerticalDragGestures\n", "", ps)
-    ps = re.sub(r"import androidx\.compose\.ui\.input\.pointer\.pointerInput\n", "", ps)
-    ps = ps.replace(".pointerInput(Unit) {\n                    detectVerticalDragGestures(\n                        onDragEnd = {\n                            if (dragDown > 100f) onClose()\n                            dragDown = 0f\n                        },\n                        onDragCancel = { dragDown = 0f },\n                        onVerticalDrag = { change, dragAmount ->\n                            if (dragAmount > 0f) dragDown += dragAmount\n                        }\n                    )\n                },", "")
-    open("PlayerScreen.kt", "w").write(ps)
-
-    # Aplicar cambios de idioma y shuffle/repeat
-    ps = open("PlayerScreen.kt").read()
-    if 'Chip("Azar"' in ps:
-        ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
-        ps = ps.replace('Chip("Azar", active = c.shuffle) { c.toggleShuffle() }', """Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
-                    val tint = if (c.shuffle) Palette.Accent else Palette.Muted
-                    Canvas(Modifier.size(18.dp)) {
-                        val w = size.width; val h = size.height; val st = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        drawPath(Path().apply { moveTo(w*0.15f, h*0.3f); lineTo(w*0.4f, h*0.3f); lineTo(w*0.6f, h*0.7f); lineTo(w*0.85f, h*0.7f) }, tint, style = st)
-                        drawPath(Path().apply { moveTo(w*0.15f, h*0.7f); lineTo(w*0.4f, h*0.7f); lineTo(w*0.6f, h*0.3f); lineTo(w*0.85f, h*0.3f) }, tint, style = st)
-                        drawLine(tint, Offset(w*0.75f, h*0.2f), Offset(w*0.85f, h*0.3f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.75f, h*0.4f), Offset(w*0.85f, h*0.3f), st.width, StrokeCap.Round)
-                        drawLine(tint, Offset(w*0.75f, h*0.6f), Offset(w*0.85f, h*0.7f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.75f, h*0.8f), Offset(w*0.85f, h*0.7f), st.width, StrokeCap.Round)
+    if "HorizontalPager" not in ps:
+        ps = ps.replace(
+            "import androidx.compose.foundation.background",
+            "import androidx.compose.foundation.background\nimport androidx.compose.foundation.pager.HorizontalPager\nimport androidx.compose.foundation.pager.rememberPagerState\nimport androidx.compose.runtime.LaunchedEffect"
+        )
+        ps = ps.replace(
+            "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
+            """fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
+    var panel by remember { mutableIntStateOf(0) }
+    val pagerState = rememberPagerState(pageCount = { c.songs.size })
+    
+    LaunchedEffect(c.index) {
+        if (c.index in 0 until c.songs.size) {
+            pagerState.animateScrollToPage(c.index)
+        }
+    }
+    LaunchedEffect(pagerState.currentPage) {
+        if (pagerState.currentPage != c.index) {
+            c.skipTo(pagerState.currentPage)
+        }
+    }"""
+        )
+        # Reemplazar el Box de la carátula por el HorizontalPager
+        old_cover = re.search(r"else -> CoverArt\(\s*s,\s*Modifier\s*\.fillMaxWidth\(0\.74f\)\s*\.aspectRatio\(1f\),\s*8\.dp,\s*\)", ps, re.S)
+        if old_cover:
+            new_cover = """else -> {
+                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
+                        val song = c.songs.getOrNull(page)
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            CoverArt(
+                                song,
+                                Modifier
+                                    .fillMaxWidth(0.74f)
+                                    .aspectRatio(1f),
+                                8.dp,
+                            )
+                        }
                     }
-                }""")
-        ps = re.sub(r"Chip\(\s*when \(c\.repeat\).*?\{ c\.cycleRepeat\(\) \}", """val repOn = c.repeat != Player.REPEAT_MODE_OFF
-                Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (repOn) Palette.Accent else Palette.Line, CircleShape).clickable { c.cycleRepeat() }, contentAlignment = Alignment.Center) {
-                    val tint = if (repOn) Palette.Accent else Palette.Muted
-                    Canvas(Modifier.size(18.dp)) {
-                        val w = size.width; val h = size.height; val st = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
-                        drawPath(Path().apply { moveTo(w*0.2f, h*0.45f); lineTo(w*0.2f, h*0.3f); lineTo(w*0.8f, h*0.3f) }, tint, style = st)
-                        drawPath(Path().apply { moveTo(w*0.8f, h*0.55f); lineTo(w*0.8f, h*0.7f); lineTo(w*0.2f, h*0.7f) }, tint, style = st)
-                        drawLine(tint, Offset(w*0.7f, h*0.2f), Offset(w*0.8f, h*0.3f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.7f, h*0.4f), Offset(w*0.8f, h*0.3f), st.width, StrokeCap.Round)
-                        drawLine(tint, Offset(w*0.3f, h*0.6f), Offset(w*0.2f, h*0.7f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.3f, h*0.8f), Offset(w*0.2f, h*0.7f), st.width, StrokeCap.Round)
-                        if (c.repeat == Player.REPEAT_MODE_ONE) drawCircle(tint, 2.2.dp.toPx(), Offset(w*0.5f, h*0.5f))
-                    }
-                }""", ps, flags=re.S)
+                }"""
+            ps = ps.replace(old_cover.group(0), new_cover)
         open("PlayerScreen.kt", "w").write(ps)
 
+    # Aplicar textos de idioma
     ps = open("PlayerScreen.kt").read()
     ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
     ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
@@ -194,7 +191,7 @@ if os.path.exists("PlayerScreen.kt"):
     ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
     open("PlayerScreen.kt", "w").write(ps)
 
-# 8. Panels.kt (Traducciones y letras inteligentes)
+# 8. Panels.kt
 if os.path.exists("Panels.kt"):
     pans = open("Panels.kt").read()
     pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
@@ -224,15 +221,13 @@ if os.path.exists("Panels.kt"):
         )
     open("Panels.kt", "w").write(pans)
 
-# 9. Media.kt (Descarga de carátulas)
+# 9. Media.kt
 if os.path.exists("Media.kt"):
     media = open("Media.kt").read()
-    
     if "import java.net.URL" not in media:
         media = media.replace("import java.io.File", "import java.io.File\nimport java.net.URL")
     if "import android.net.Uri" not in media:
         media = media.replace("import android.content.Context", "import android.content.Context\nimport android.net.Uri")
-        
     if "downloadArt" not in media:
         media = media.replace(
             "object Art {",
@@ -284,7 +279,6 @@ if os.path.exists("Media.kt"):
             """val app = ctx.applicationContext
     var bmp: Bitmap? = null
 
-    // 1. Revisar si ya la descargamos antes
     synchronized(this) {
         val diskBmp = loadCached(app, song.id)
         if (diskBmp != null) {
