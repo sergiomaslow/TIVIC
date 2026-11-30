@@ -8,33 +8,38 @@ for p in glob.glob("*.kt"):
     s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
     open(p, "w").write(s)
 
-# 2. Inyectar imports faltantes en Screens.kt
+# 2. Forzar imports en Screens.kt
 if os.path.exists("Screens.kt"):
     ss = open("Screens.kt").read()
-    imports = [
-        "import androidx.compose.material.icons.filled.Pause",
-        "import androidx.compose.material.icons.filled.SkipNext"
-    ]
-    for imp in imports:
-        if imp not in ss:
-            ss = ss.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\n" + imp)
+    if "import androidx.compose.material.icons.filled.Pause" not in ss:
+        ss = ss.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\nimport androidx.compose.material.icons.filled.Pause\nimport androidx.compose.material.icons.filled.SkipNext")
     open("Screens.kt", "w").write(ss)
 
-# 3. Inyectar imports faltantes en PlayerScreen.kt
+# 3. Forzar imports en PlayerScreen.kt
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
-    imports = [
-        "import androidx.compose.material.icons.filled.Lyrics",
-        "import androidx.compose.material.icons.filled.Tune",
-        "import androidx.compose.material.icons.filled.Timer",
-        "import androidx.compose.material.icons.filled.FormatListBulleted"
-    ]
-    for imp in imports:
-        if imp not in ps:
-            ps = ps.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\n" + imp)
+    if "import androidx.compose.material.icons.filled.Lyrics" not in ps:
+        ps = ps.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\nimport androidx.compose.material.icons.filled.Lyrics\nimport androidx.compose.material.icons.filled.Tune\nimport androidx.compose.material.icons.filled.Timer\nimport androidx.compose.material.icons.filled.FormatListBulleted")
     open("PlayerScreen.kt", "w").write(ps)
 
-# 4. Ajustes al CoverFlow
+# 4. Arreglar el error del Triple en PlayerScreen.kt (usar listOf de objetos en lugar de Triple)
+if os.path.exists("PlayerScreen.kt"):
+    ps = open("PlayerScreen.kt").read()
+    old_block = re.search(r"val tabs = listOf\(\s*Triple\(.*?\)\s*\)", ps, re.S)
+    if old_block:
+        new_block = """val tabs = listOf(
+                    Pair("COLA", Pair(Icons.Default.FormatListBulleted, 1)),
+                    Pair("LETRA", Pair(Icons.Default.Lyrics, 2)),
+                    Pair("EQ", Pair(Icons.Default.Tune, 3)),
+                    Pair("TEMPORIZADOR", Pair(Icons.Default.Timer, 4))
+                )"""
+        ps = ps.replace(old_block.group(0), new_block)
+        # Ajustar el forEach para que use los Pairs
+        ps = ps.replace("tabs.forEach { tabItem ->", "tabs.forEach { tabItem ->\n                    val name = tabItem.first\n                    val icon = tabItem.second.first\n                    val index = tabItem.second.second")
+        ps = ps.replace("val name = tabItem.first\n                    val icon = tabItem.second\n                    val index = tabItem.third", "")
+    open("PlayerScreen.kt", "w").write(ps)
+
+# 5. Ajustes al CoverFlow
 if os.path.exists("CoverFlow.kt"):
     s = open("CoverFlow.kt").read()
     s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
@@ -44,7 +49,7 @@ if os.path.exists("CoverFlow.kt"):
     s = s.replace("// Encabezado", "}\n\n            // Encabezado")
     open("CoverFlow.kt", "w").write(s)
 
-# 5. Controller (Restaurar última canción)
+# 6. Controller (Restaurar última canción)
 if os.path.exists("Controller.kt"):
     cs = open("Controller.kt").read()
     if "restoreLastSongIfNeeded" not in cs:
@@ -84,63 +89,7 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 6. MainActivity (Superposición fluida)
-if os.path.exists("MainActivity.kt"):
-    ma = open("MainActivity.kt").read()
-    if "import androidx.compose.foundation.layout.fillMaxSize" not in ma:
-        ma = ma.replace("import androidx.compose.runtime.DisposableEffect", "import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.runtime.DisposableEffect")
-    
-    old_block = re.search(r"when \{\s*landscape -> CoverFlowScreen\(controller\)\s*showPlayer -> PlayerScreen\(controller\) \{ showPlayer = false \}\s*else -> HomeScreen\(controller\) \{ showPlayer = true \}\s*\}", ma, re.S)
-    if old_block:
-        new_block = """if (landscape) {
-                    CoverFlowScreen(controller)
-                } else {
-                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                        HomeScreen(controller) { showPlayer = true }
-                        androidx.compose.animation.AnimatedVisibility(
-                            visible = showPlayer,
-                            enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
-                            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }),
-                            modifier = androidx.compose.ui.Modifier.fillMaxSize()
-                        ) {
-                            PlayerScreen(controller) { showPlayer = false }
-                        }
-                    }
-                }"""
-        ma = ma.replace(old_block.group(0), new_block)
-        open("MainActivity.kt", "w").write(ma)
-
-# 7. Panels (Traducciones y Letras)
-if os.path.exists("Panels.kt"):
-    pans = open("Panels.kt").read()
-    pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
-    pans = pans.replace('"La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla."', 'AppPrefs.tr("La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla.", "Queue is empty. Tap a song in the library or use ⋯ to add it.")')
-    pans = pans.replace('Chip(if (searching) "Buscando…" else "Buscar")', 'Chip(if (searching) AppPrefs.tr("Buscando…", "Searching…") else AppPrefs.tr("Buscar", "Search"))')
-    pans = pans.replace('Chip("Importar")', 'Chip(AppPrefs.tr("Importar", "Import"))')
-    pans = pans.replace('Chip(if (text == null) "Escribir" else "Editar")', 'Chip(if (text == null) AppPrefs.tr("Escribir", "Write") else AppPrefs.tr("Editar", "Edit"))')
-    pans = pans.replace('Chip("Borrar")', 'Chip(AppPrefs.tr("Borrar", "Delete"))')
-    pans = pans.replace('"Guardada sin conexión"', 'AppPrefs.tr("Guardada sin conexión", "Saved offline")')
-    pans = pans.replace('"Sin letra en línea (sin red o no encontrada)"', 'AppPrefs.tr("Sin letra en línea (sin red o no encontrada)", "No lyrics online (no network or not found)")')
-    pans = pans.replace(
-        'style = thin(if (i == current) 20.sp else 16.sp, if (i == current) Palette.Accent else Palette.Muted),',
-        'style = TextStyle(color = if (i == current) Palette.Accent else Palette.Muted, fontSize = if (i == current) 20.sp else 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),'
-    )
-    if "private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {" in pans:
-        pans = pans.replace(
-            """private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {
-    try {
-        val title = URLEncoder.encode(song.title.trim(), "UTF-8")""",
-            """private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {
-    try {
-        var cleanTitle = song.title.replace(Regex("\\\\((?:feat\\\\.?|ft\\\\.?|con).*?\\\\)"), "")
-        cleanTitle = cleanTitle.replace(Regex("\\\\[.*?\\\\]"), "")
-        cleanTitle = cleanTitle.replace(Regex("(?i)\\\\b(feat\\\\.?|ft\\\\.?|con)\\\\b.*"), "")
-        cleanTitle = cleanTitle.trim()
-        val title = URLEncoder.encode(cleanTitle, "UTF-8")"""
-        )
-    open("Panels.kt", "w").write(pans)
-
-# 8. Media (Descarga de carátulas)
+# 7. Media (Descarga de carátulas)
 if os.path.exists("Media.kt"):
     media = open("Media.kt").read()
     if "import java.net.URL" not in media:
