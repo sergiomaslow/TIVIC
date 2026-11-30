@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Ajustes de Pantallas (Screens.kt)
+          # 5. Ajustes de Pantallas (Screens.kt) - OPTIMIZACIÓN DE LISTA
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -183,7 +183,7 @@ jobs:
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 6. Ajustes del Reproductor (PlayerScreen.kt)
+          # 6. Ajustes del Reproductor (PlayerScreen.kt) - OPTIMIZACIÓN DE TRANSICIÓN
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
@@ -285,7 +285,6 @@ jobs:
           if os.path.exists("Media.kt"):
               media = open("Media.kt").read()
               
-              # Asegurar los imports necesarios (sin duplicar Uri)
               if "import java.net.URL" not in media:
                   media = media.replace("import java.io.File", "import java.io.File\nimport java.net.URL")
               if "import android.net.Uri" not in media:
