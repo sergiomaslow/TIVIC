@@ -48,7 +48,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             .fillMaxSize()
             .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(bottom = 12.dp)
+            .padding(bottom = 16.dp)
     ) {
         Row(
             Modifier
@@ -79,12 +79,12 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+            verticalArrangement = Arrangement.SpaceEvenly
         ) {
             Box(
                 Modifier
                     .fillMaxWidth()
-                    .padding(bottom = 22.dp),
+                    .padding(top = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 when (panel) {
@@ -95,7 +95,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     else -> {
                         Box(
                             Modifier
-                                .fillMaxWidth(0.75f)
+                                .fillMaxWidth(0.78f)
                                 .aspectRatio(1f)
                                 .shadow(
                                     elevation = 18.dp,
@@ -125,140 +125,146 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 }
             }
 
-            Text(
-                s?.title ?: "Nada en reproducción",
-                style = TextStyle(color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
-            Spacer(Modifier.height(2.dp))
-            Text(
-                s?.artist ?: "Artista desconocido",
-                style = TextStyle(color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center
-            )
+            Column(
+                Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    s?.title ?: "Nada en reproducción",
+                    style = TextStyle(color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    s?.artist ?: "Artista desconocido",
+                    style = TextStyle(color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center
+                )
 
-            Spacer(Modifier.height(20.dp))
-            val total = if (c.duration > 0) c.duration.toFloat() else 1f
-            val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
-            Slider(
-                value = shown,
-                onValueChange = {
-                    seeking = true
-                    seekValue = it
-                },
-                onValueChangeFinished = {
-                    c.seek((seekValue * total).toLong())
-                    seeking = false
-                },
-                thumb = {
+                Spacer(Modifier.height(22.dp))
+                val total = if (c.duration > 0) c.duration.toFloat() else 1f
+                val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
+                Slider(
+                    value = shown,
+                    onValueChange = {
+                        seeking = true
+                        seekValue = it
+                    },
+                    onValueChangeFinished = {
+                        c.seek((seekValue * total).toLong())
+                        seeking = false
+                    },
+                    thumb = {
+                        Box(
+                            Modifier
+                                .size(11.dp)
+                                .clip(CircleShape)
+                                .background(Palette.Accent)
+                        )
+                    },
+                    track = { sliderState ->
+                        SliderDefaults.Track(
+                            sliderState = sliderState,
+                            modifier = Modifier.height(3.dp),
+                            colors = SliderDefaults.colors(
+                                activeTrackColor = Palette.Accent,
+                                inactiveTrackColor = Palette.Line.copy(alpha = 0.75f)
+                            )
+                        )
+                    },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(20.dp)
+                )
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Text(
+                        formatTime(if (seeking) (seekValue * total).toLong() else c.position),
+                        style = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    )
+                    Text(
+                        formatTime(c.duration),
+                        style = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    )
+                }
+
+                Spacer(Modifier.height(22.dp))
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     Box(
                         Modifier
-                            .size(11.dp)
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { c.toggleShuffle() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            Icons.Default.Shuffle,
+                            contentDescription = "Shuffle",
+                            tint = if (c.shuffle) Palette.Accent else Palette.Muted,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { c.previous() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlyphIcon(Glyph.Prev, 22.dp, Palette.Text)
+                    }
+                    Box(
+                        Modifier
+                            .size(64.dp)
                             .clip(CircleShape)
                             .background(Palette.Accent)
-                    )
-                },
-                track = { sliderState ->
-                    SliderDefaults.Track(
-                        sliderState = sliderState,
-                        modifier = Modifier.height(3.dp),
-                        colors = SliderDefaults.colors(
-                            activeTrackColor = Palette.Accent,
-                            inactiveTrackColor = Palette.Line.copy(alpha = 0.75f)
+                            .clickable { c.toggle() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlyphIcon(if (c.playing) Glyph.Pause else Glyph.Play, 30.dp, Color.White)
+                    }
+                    Box(
+                        Modifier
+                            .size(44.dp)
+                            .clip(CircleShape)
+                            .clickable { c.next() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        GlyphIcon(Glyph.Next, 22.dp, Palette.Text)
+                    }
+                    val repOn = c.repeat != Player.REPEAT_MODE_OFF
+                    val isOne = repOn && c.repeat == Player.REPEAT_MODE_ONE
+                    Box(
+                        Modifier
+                            .size(40.dp)
+                            .clip(CircleShape)
+                            .clickable { c.cycleRepeat() },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            if (isOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
+                            contentDescription = "Repeat",
+                            tint = if (repOn) Palette.Accent else Palette.Muted,
+                            modifier = Modifier.size(19.dp)
                         )
-                    )
-                },
-                modifier = Modifier
+                    }
+                }
+            }
+
+            Row(
+                Modifier
                     .fillMaxWidth()
-                    .height(20.dp)
-            )
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text(
-                    formatTime(if (seeking) (seekValue * total).toLong() else c.position),
-                    style = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                )
-                Text(
-                    formatTime(c.duration),
-                    style = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                )
-            }
-
-            Spacer(Modifier.height(20.dp))
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { c.toggleShuffle() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        Icons.Default.Shuffle,
-                        contentDescription = "Shuffle",
-                        tint = if (c.shuffle) Palette.Accent else Palette.Muted,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { c.previous() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(Glyph.Prev, 22.dp, Palette.Text)
-                }
-                Box(
-                    Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Palette.Accent)
-                        .clickable { c.toggle() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(if (c.playing) Glyph.Pause else Glyph.Play, 30.dp, Color.White)
-                }
-                Box(
-                    Modifier
-                        .size(44.dp)
-                        .clip(CircleShape)
-                        .clickable { c.next() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(Glyph.Next, 22.dp, Palette.Text)
-                }
-                val repOn = c.repeat != Player.REPEAT_MODE_OFF
-                val isOne = repOn && c.repeat == Player.REPEAT_MODE_ONE
-                Box(
-                    Modifier
-                        .size(40.dp)
-                        .clip(CircleShape)
-                        .clickable { c.cycleRepeat() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    Icon(
-                        if (isOne) Icons.Default.RepeatOne else Icons.Default.Repeat,
-                        contentDescription = "Repeat",
-                        tint = if (repOn) Palette.Accent else Palette.Muted,
-                        modifier = Modifier.size(19.dp)
-                    )
-                }
-            }
-
-            Spacer(Modifier.height(24.dp))
-            Row(
-                Modifier.fillMaxWidth(),
+                    .padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 PanelBtn("COLA", "QUEUE", panel == 1, { panel = if (panel == 1) 0 else 1 }) {
