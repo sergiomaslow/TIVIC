@@ -8,7 +8,33 @@ for p in glob.glob("*.kt"):
     s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
     open(p, "w").write(s)
 
-# 2. Ajustes al CoverFlow
+# 2. Inyectar imports faltantes en Screens.kt
+if os.path.exists("Screens.kt"):
+    ss = open("Screens.kt").read()
+    imports = [
+        "import androidx.compose.material.icons.filled.Pause",
+        "import androidx.compose.material.icons.filled.SkipNext"
+    ]
+    for imp in imports:
+        if imp not in ss:
+            ss = ss.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\n" + imp)
+    open("Screens.kt", "w").write(ss)
+
+# 3. Inyectar imports faltantes en PlayerScreen.kt
+if os.path.exists("PlayerScreen.kt"):
+    ps = open("PlayerScreen.kt").read()
+    imports = [
+        "import androidx.compose.material.icons.filled.Lyrics",
+        "import androidx.compose.material.icons.filled.Tune",
+        "import androidx.compose.material.icons.filled.Timer",
+        "import androidx.compose.material.icons.filled.FormatListBulleted"
+    ]
+    for imp in imports:
+        if imp not in ps:
+            ps = ps.replace("import androidx.compose.material.icons.Icons", "import androidx.compose.material.icons.Icons\n" + imp)
+    open("PlayerScreen.kt", "w").write(ps)
+
+# 4. Ajustes al CoverFlow
 if os.path.exists("CoverFlow.kt"):
     s = open("CoverFlow.kt").read()
     s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
@@ -18,7 +44,7 @@ if os.path.exists("CoverFlow.kt"):
     s = s.replace("// Encabezado", "}\n\n            // Encabezado")
     open("CoverFlow.kt", "w").write(s)
 
-# 3. Ajustes del Controlador (Controller.kt)
+# 5. Controller (Restaurar última canción)
 if os.path.exists("Controller.kt"):
     cs = open("Controller.kt").read()
     if "restoreLastSongIfNeeded" not in cs:
@@ -58,7 +84,7 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 4. MainActivity (Mantener superposición fluida)
+# 6. MainActivity (Superposición fluida)
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
     if "import androidx.compose.foundation.layout.fillMaxSize" not in ma:
@@ -84,51 +110,7 @@ if os.path.exists("MainActivity.kt"):
         ma = ma.replace(old_block.group(0), new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 5. Screens.kt (Menú de 3 puntos, scroll sin recargas y traducciones)
-if os.path.exists("Screens.kt"):
-    ss = open("Screens.kt").read()
-    if "topMenuOpen" not in ss:
-        ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
-        old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S)
-        if old_h:
-            new_h = """val appCtx = LocalContext.current
-        var topMenuOpen by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Label(AppPrefs.tr("biblioteca", "library")); Text("TIVIC", style = thin(34.sp)) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Label(if (c.scanning) AppPrefs.tr("buscando…", "scanning…") else "${c.songs.size} ${AppPrefs.tr("pistas", "tracks")}")
-                Box {
-                    Column(Modifier.clickable { topMenuOpen = true }.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        repeat(3) { Box(Modifier.width(20.dp).height(2.dp).background(Palette.Text)) }
-                    }
-                    DropdownMenu(expanded = topMenuOpen, onDismissRequest = { topMenuOpen = false }, modifier = Modifier.background(Palette.Surface)) {
-                        DropdownMenuItem(text = { Text(if (AppPrefs.dark) AppPrefs.tr("☀ Modo Claro", "☀ Light Mode") else AppPrefs.tr("🌙 Modo Oscuro", "🌙 Dark Mode"), color = Palette.Text) }, onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false })
-                        DropdownMenuItem(text = { Text(if (AppPrefs.lang == "es") "🌐 Idioma: Español → English" else "🌐 Language: English → Español", color = Palette.Text) }, onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false })
-                    }
-                }
-            }
-        }"""
-            ss = ss.replace(old_h.group(0), new_h).replace('Text("BUSCAR", style = mono(12.sp))', 'Text(AppPrefs.tr("BUSCAR", "SEARCH"), style = mono(12.sp))')
-            ss = ss.replace('listOf("Canciones", "Playlists", "Carpetas")', 'listOf(AppPrefs.tr("Canciones", "Songs"), AppPrefs.tr("Playlists", "Playlists"), AppPrefs.tr("Carpetas", "Folders"))')
-        open("Screens.kt", "w").write(ss)
-
-    ss = open("Screens.kt").read()
-    if "songListState" not in ss:
-        if "import androidx.compose.runtime.LaunchedEffect" not in ss:
-            ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
-        if "import androidx.compose.foundation.lazy.rememberLazyListState" not in ss:
-            ss = ss.replace("import androidx.compose.foundation.lazy.itemsIndexed", "import androidx.compose.foundation.lazy.itemsIndexed\nimport androidx.compose.foundation.lazy.rememberLazyListState")
-        
-        ss = ss.replace(
-            """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {""",
-            """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
-    val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
-    LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
-        )
-        open("Screens.kt", "w").write(ss)
-
-# 6. Panels.kt (Traducciones y letras inteligentes)
+# 7. Panels (Traducciones y Letras)
 if os.path.exists("Panels.kt"):
     pans = open("Panels.kt").read()
     pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
@@ -158,7 +140,7 @@ if os.path.exists("Panels.kt"):
         )
     open("Panels.kt", "w").write(pans)
 
-# 7. Media.kt (Descarga de carátulas)
+# 8. Media (Descarga de carátulas)
 if os.path.exists("Media.kt"):
     media = open("Media.kt").read()
     if "import java.net.URL" not in media:
