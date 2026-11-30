@@ -96,14 +96,14 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 5. MainActivity - Superposición con animación
+# 5. MainActivity - Restaurar menú de opciones + Superposición con animación
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
     
-    # Agregar import de fillMaxSize si no existe
     if "import androidx.compose.foundation.layout.fillMaxSize" not in ma:
         ma = ma.replace("import androidx.compose.runtime.DisposableEffect", "import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.runtime.DisposableEffect")
     
+    # Reemplazar el bloque when sin perder el BackHandler
     old_block = re.search(r"when \{\s*landscape -> CoverFlowScreen\(controller\)\s*showPlayer -> PlayerScreen\(controller\) \{ showPlayer = false \}\s*else -> HomeScreen\(controller\) \{ showPlayer = true \}\s*\}", ma, re.S)
     if old_block:
         new_block = """if (landscape) {
@@ -124,8 +124,37 @@ if os.path.exists("MainActivity.kt"):
         ma = ma.replace(old_block.group(0), new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 6. Screens.kt
+# 6. Screens.kt - Restaurar menú de 3 puntitos (Tema e Idioma) + Guardar scroll
 if os.path.exists("Screens.kt"):
+    ss = open("Screens.kt").read()
+    
+    # Restaurar el menú superior con los 3 puntitos
+    if "topMenuOpen" not in ss:
+        ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
+        old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S)
+        if old_h:
+            new_h = """val appCtx = LocalContext.current
+        var topMenuOpen by remember { mutableStateOf(false) }
+        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+            Column { Label(AppPrefs.tr("biblioteca", "library")); Text("TIVIC", style = thin(34.sp)) }
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                Label(if (c.scanning) AppPrefs.tr("buscando…", "scanning…") else "${c.songs.size} ${AppPrefs.tr("pistas", "tracks")}")
+                Box {
+                    Column(Modifier.clickable { topMenuOpen = true }.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        repeat(3) { Box(Modifier.width(20.dp).height(2.dp).background(Palette.Text)) }
+                    }
+                    DropdownMenu(expanded = topMenuOpen, onDismissRequest = { topMenuOpen = false }, modifier = Modifier.background(Palette.Surface)) {
+                        DropdownMenuItem(text = { Text(if (AppPrefs.dark) AppPrefs.tr("☀ Modo Claro", "☀ Light Mode") else AppPrefs.tr("🌙 Modo Oscuro", "🌙 Dark Mode"), color = Palette.Text) }, onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false })
+                        DropdownMenuItem(text = { Text(if (AppPrefs.lang == "es") "🌐 Idioma: Español → English" else "🌐 Language: English → Español", color = Palette.Text) }, onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false })
+                    }
+                }
+            }
+        }"""
+            ss = ss.replace(old_h.group(0), new_h).replace('Text("BUSCAR", style = mono(12.sp))', 'Text(AppPrefs.tr("BUSCAR", "SEARCH"), style = mono(12.sp))')
+            ss = ss.replace('listOf("Canciones", "Playlists", "Carpetas")', 'listOf(AppPrefs.tr("Canciones", "Songs"), AppPrefs.tr("Playlists", "Playlists"), AppPrefs.tr("Carpetas", "Folders"))')
+        open("Screens.kt", "w").write(ss)
+
+    # Guardar posición del scroll
     ss = open("Screens.kt").read()
     if "songListState" not in ss:
         if "import androidx.compose.runtime.LaunchedEffect" not in ss:
@@ -142,7 +171,7 @@ if os.path.exists("Screens.kt"):
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - Swipe Horizontal Nativo
+# 7. PlayerScreen.kt - Swipe Horizontal Restringido y Sin interferencias
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
     if "HorizontalPager" not in ps:
@@ -167,17 +196,21 @@ if os.path.exists("PlayerScreen.kt"):
         }
     }"""
         )
+        
         old_cover = re.search(r"else -> CoverArt\(\s*s,\s*Modifier\s*\.fillMaxWidth\(0\.74f\)\s*\.aspectRatio\(1f\),\s*8\.dp,\s*\)", ps, re.S)
         if old_cover:
             new_cover = """else -> {
-                    HorizontalPager(state = pagerState, modifier = Modifier.fillMaxSize()) { page ->
-                        val song = c.songs.getOrNull(page)
-                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                        HorizontalPager(
+                            state = pagerState,
+                            modifier = Modifier
+                                .fillMaxWidth(0.74f)
+                                .aspectRatio(1f)
+                        ) { page ->
+                            val song = c.songs.getOrNull(page)
                             CoverArt(
                                 song,
-                                Modifier
-                                    .fillMaxWidth(0.74f)
-                                    .aspectRatio(1f),
+                                Modifier.fillMaxSize(),
                                 8.dp,
                             )
                         }
