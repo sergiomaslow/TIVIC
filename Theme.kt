@@ -64,21 +64,24 @@ object AppPrefs {
 }
 
 object Palette {
-    // Modo Claro: azul intenso
+    // Mismo azul exacto para modo claro y modo oscuro
+    private val MainBlue = Color(0xFF005BB5)
+
+    // Modo Claro
     val BgLight = Color(0xFFFDFBF7)
     val SurfaceLight = Color(0xFFFFFFFF)
     val LineLight = Color(0xFFE0E0E0)
     val TextLight = Color(0xFF222222)
     val MutedLight = Color(0xFF888888)
-    val AccentLight = Color(0xFF005BB5)
+    val AccentLight = MainBlue
 
-    // Modo Oscuro: azul claro
+    // Modo Oscuro
     val BgDark = Color(0xFF121212)
     val SurfaceDark = Color(0xFF1E1E1E)
     val LineDark = Color(0xFF333333)
     val TextDark = Color(0xFFFFFFFF)
     val MutedDark = Color(0xFFA0A0A0)
-    val AccentDark = Color(0xFF64B5F6)
+    val AccentDark = MainBlue
 
     val Bg get() = if (AppPrefs.dark) BgDark else BgLight
     val Surface get() = if (AppPrefs.dark) SurfaceDark else SurfaceLight
