@@ -166,53 +166,55 @@ if os.path.exists("Screens.kt"):
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - EVITAR EL CONFLICTO CON INITIAL PAGE
+# 7. PlayerScreen.kt - GESTO DE DESLIZAR DIRECTO (Sin HorizontalPager)
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
-    if "HorizontalPager" not in ps:
+    
+    # Limpiar HorizontalPager si quedó algo
+    ps = re.sub(r"import androidx\.compose\.foundation\.pager\.HorizontalPager\n", "", ps)
+    ps = re.sub(r"import androidx\.compose\.foundation\.pager\.rememberPagerState\n", "", ps)
+    ps = re.sub(r"val pagerState = rememberPagerState.*?\n\n", "", ps, flags=re.S)
+    ps = re.sub(r"LaunchedEffect\(c\.index\) \{.*?\n    \}\n", "", ps, flags=re.S)
+    ps = re.sub(r"LaunchedEffect\(pagerState\.currentPage\) \{.*?\n    \}\n", "", ps, flags=re.S)
+    
+    if "detectHorizontalDragGestures" not in ps:
         ps = ps.replace(
             "import androidx.compose.foundation.background",
-            "import androidx.compose.foundation.background\nimport androidx.compose.foundation.pager.HorizontalPager\nimport androidx.compose.foundation.pager.rememberPagerState\nimport androidx.compose.runtime.LaunchedEffect"
+            "import androidx.compose.foundation.background\nimport androidx.compose.foundation.gestures.detectHorizontalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
         )
         ps = ps.replace(
             "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
             """fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var panel by remember { mutableIntStateOf(0) }
-    
-    // AQUI ESTA LA MAGIA: Nace directamente en la cancion actual
-    val pagerState = rememberPagerState(initialPage = c.index.coerceIn(0, (c.songs.size - 1).coerceAtLeast(0))) { c.songs.size }
-    
-    LaunchedEffect(c.index) {
-        if (c.index in 0 until c.songs.size && pagerState.currentPage != c.index) {
-            pagerState.scrollToPage(c.index)
-        }
-    }
-    LaunchedEffect(pagerState.currentPage) {
-        if (pagerState.currentPage != c.index && !pagerState.isScrollInProgress) {
-            c.skipTo(pagerState.currentPage)
-        }
-    }"""
+    var dragAmount by remember { mutableFloatStateOf(0f) }"""
         )
         
+        # Reemplazar el CoverArt para añadirle el gesto
         old_cover = re.search(r"else -> CoverArt\(\s*s,\s*Modifier\s*\.fillMaxWidth\(0\.74f\)\s*\.aspectRatio\(1f\),\s*8\.dp,\s*\)", ps, re.S)
         if old_cover:
-            new_cover = """else -> {
-                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                        HorizontalPager(
-                            state = pagerState,
-                            modifier = Modifier
-                                .fillMaxWidth(0.74f)
-                                .aspectRatio(1f)
-                        ) { page ->
-                            val song = c.songs.getOrNull(page)
-                            CoverArt(
-                                song,
-                                Modifier.fillMaxSize(),
-                                8.dp,
+            new_cover = """else -> CoverArt(
+                    s,
+                    Modifier
+                        .fillMaxWidth(0.74f)
+                        .aspectRatio(1f)
+                        .pointerInput(Unit) {
+                            detectHorizontalDragGestures(
+                                onDragEnd = {
+                                    if (dragAmount > 150f) {
+                                        c.previous()
+                                    } else if (dragAmount < -150f) {
+                                        c.next()
+                                    }
+                                    dragAmount = 0f
+                                },
+                                onHorizontalDrag = { change, drag ->
+                                    change.consume()
+                                    dragAmount += drag
+                                }
                             )
-                        }
-                    }
-                }"""
+                        },
+                    8.dp,
+                )"""
             ps = ps.replace(old_cover.group(0), new_cover)
         open("PlayerScreen.kt", "w").write(ps)
 
