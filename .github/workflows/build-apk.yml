@@ -223,6 +223,37 @@ jobs:
                       }"""
               )
               open(pp, "w").write(ps)
+
+          # --- FASE 1: TRADUCCIONES Y NEGRITA ---
+          
+          # 1. PlayerScreen.kt: Traducir botones
+          ps = open(pp).read()
+          ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
+          ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
+          ps = ps.replace('val names = listOf("Cola", "Letra", "EQ", "Temporizador")', 'val names = listOf(AppPrefs.tr("Cola", "Queue"), AppPrefs.tr("Letra", "Lyrics"), "EQ", AppPrefs.tr("Temporizador", "Sleep Timer"))')
+          ps = ps.replace('s?.title ?: "Nada en reproducción"', 's?.title ?: AppPrefs.tr("Nada en reproducción", "Nothing playing")')
+          ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
+          open(pp, "w").write(ps)
+
+          # 2. Panels.kt: Traducir paneles (Cola, Letras, EQ, Temporizador) y poner Letra en Negrita
+          panp = "app/src/main/java/mx/carrusel/sonoro/Panels.kt"
+          pans = open(panp).read()
+          # Traducciones Panel Cola
+          pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
+          pans = pans.replace('"La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla."', 'AppPrefs.tr("La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla.", "Queue is empty. Tap a song in the library or use ⋯ to add it.")')
+          # Traducciones Panel Letras
+          pans = pans.replace('Chip(if (searching) "Buscando…" else "Buscar")', 'Chip(if (searching) AppPrefs.tr("Buscando…", "Searching…") else AppPrefs.tr("Buscar", "Search"))')
+          pans = pans.replace('Chip("Importar")', 'Chip(AppPrefs.tr("Importar", "Import"))')
+          pans = pans.replace('Chip(if (text == null) "Escribir" else "Editar")', 'Chip(if (text == null) AppPrefs.tr("Escribir", "Write") else AppPrefs.tr("Editar", "Edit"))')
+          pans = pans.replace('Chip("Borrar")', 'Chip(AppPrefs.tr("Borrar", "Delete"))')
+          pans = pans.replace('"Guardada sin conexión"', 'AppPrefs.tr("Guardada sin conexión", "Saved offline")')
+          pans = pans.replace('"Sin letra en línea (sin red o no encontrada)"', 'AppPrefs.tr("Sin letra en línea (sin red o no encontrada)", "No lyrics online (no network or not found)")')
+          # Letra en Negrita (Modificamos el TextStyle de las líneas)
+          pans = pans.replace(
+              'style = thin(if (i == current) 20.sp else 16.sp, if (i == current) Palette.Accent else Palette.Muted),',
+              'style = TextStyle(color = if (i == current) Palette.Accent else Palette.Muted, fontSize = if (i == current) 20.sp else 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),'
+          )
+          open(panp, "w").write(pans)
           '
 
           if [ ! -f settings.gradle.kts ]; then
