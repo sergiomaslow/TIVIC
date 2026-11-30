@@ -154,7 +154,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 
                 RoundButton(Glyph.Prev, 48.dp) { c.previous() }
                 
-                // Botón Play/Pause central (Azul, Redondo)
+                // Botón Play/Pause central (Azul, Redondo) - CORREGIDO
                 Box(
                     Modifier
                         .size(64.dp)
@@ -163,7 +163,12 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                         .clickable { c.toggle() },
                     contentAlignment = Alignment.Center
                 ) {
-                    GlyphIcon(if (c.playing) Glyph.Pause else Glyph.Play, 28.dp, Palette.Bg)
+                    // Al estar dentro de un Box, GlyphIcon se puede llamar aquí
+                    GlyphIcon(
+                        glyph = if (c.playing) Glyph.Pause else Glyph.Play,
+                        size = 28.dp,
+                        color = Palette.Bg
+                    )
                 }
                 
                 RoundButton(Glyph.Next, 48.dp) { c.next() }
@@ -190,7 +195,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 )
                 names.forEachIndexed { i, name ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        // Icono simulado
                         Box(
                             Modifier
                                 .size(20.dp)
