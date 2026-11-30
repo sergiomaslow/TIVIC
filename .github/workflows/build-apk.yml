@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. MainActivity (Restaurado al when básico)
+          # 5. MainActivity (Restaurado al `when` estable)
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
               if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
