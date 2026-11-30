@@ -133,10 +133,9 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Modificar MainActivity - Navegación conservadora (sin AnimatedVisibility)
+          # 5. RESTAURAR MainActivity BÁSICO (Sin Box, sin animaciones raras)
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
-              # Revertir al when básico si se inyectó el Box
               if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
                   old_block = """if (landscape) {
                     CoverFlowScreen(controller)
@@ -162,9 +161,9 @@ jobs:
                     else -> HomeScreen(controller) { showPlayer = true }
                 }"""
                   ma = ma.replace(old_block, new_block)
-              open("MainActivity.kt", "w").write(ma)
+                  open("MainActivity.kt", "w").write(ma)
 
-          # 6. Ajustes de Pantallas (Screens.kt) - SCROLL INTELIGENTE (Solo va a la canción actual al inicio)
+          # 6. Ajustes de Pantallas (Screens.kt) - LA CLAVE: rememberSaveable en HomeScreen
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -193,6 +192,7 @@ jobs:
                   open("Screens.kt", "w").write(ss)
 
               ss = open("Screens.kt").read()
+              # Asegurarnos de que la lista usa rememberSaveable y NO salta al inicio
               if "songListState" not in ss:
                   if "import androidx.compose.runtime.LaunchedEffect" not in ss:
                       ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
@@ -202,23 +202,12 @@ jobs:
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               LazyColumn(Modifier.fillMaxSize()) {""",
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
-              // rememberSaveable mantiene la posición del scroll aunque la pantalla se reconstruya
               val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
-              var isFirstLoad by remember { mutableStateOf(true) }
-              val activeSongId = c.current?.id
-              
-              LaunchedEffect(activeSongId) {
-                  if (activeSongId != null && isFirstLoad) {
-                      val idx = list.indexOfFirst { it.id == activeSongId }
-                      if (idx >= 0) songListState.scrollToItem((idx - 2).coerceAtLeast(0))
-                      isFirstLoad = false
-                  }
-              }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 7. Ajustes del Reproductor (PlayerScreen.kt) - QUITAR GESTOS (Volver a lo básico)
+          # 7. RESTAURAR PlayerScreen (Quitar el "detectVerticalDragGestures" que rompía el swipe)
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
@@ -247,52 +236,17 @@ jobs:
                           }""", ps, flags=re.S)
                   open("PlayerScreen.kt", "w").write(ps)
 
-          # Limpiar la lógica de drag si existe
+          # Limpiar cualquier rastro de gestos verticales
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
-              if "detectVerticalDragGestures" in ps:
-                  ps = ps.replace(
-                      "import androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.graphics.graphicsLayer\nimport androidx.compose.animation.core.Animatable\nimport androidx.compose.animation.core.tween",
-                      ""
-                  )
-                  ps = ps.replace(
-                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n    var panel by remember { mutableIntStateOf(0) }",
-                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }"
-                  )
-                  ps = ps.replace(
-                      """Modifier
-            .fillMaxSize()
-            .offset { androidx.compose.ui.unit.IntOffset(0, offsetY.value.roundToInt()) }
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (offsetY.value > 200f) {
-                            scope.launch {
-                                offsetY.animateTo(2000f, tween(250))
-                                onClose()
-                                offsetY.snapTo(0f)
-                            }
-                        } else {
-                            scope.launch { offsetY.animateTo(0f, tween(200)) }
-                        }
-                    },
-                    onVerticalDrag = { change, dragAmount ->
-                        change.consume()
-                        scope.launch {
-                            val newValue = (offsetY.value + dragAmount).coerceAtLeast(0f)
-                            offsetY.snapTo(newValue)
-                        }
-                    }
-                )
-            }
-            .background(Palette.Bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing)""",
-                      """Modifier
-            .fillMaxSize()
-            .background(Palette.Bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing)"""
-                  )
-                  open("PlayerScreen.kt", "w").write(ps)
+              ps = re.sub(r"import androidx\.compose\.foundation\.gestures\.detectVerticalDragGestures.*?\n", "", ps)
+              ps = re.sub(r"import androidx\.compose\.ui\.graphics\.graphicsLayer.*?\n", "", ps)
+              ps = re.sub(r"import androidx\.compose\.animation\.core\.Animatable.*?\n", "", ps)
+              ps = re.sub(r"import androidx\.compose\.animation\.core\.tween.*?\n", "", ps)
+              ps = ps.replace("val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n", "")
+              ps = re.sub(r"\.offset \{ androidx\.compose\.ui\.unit\.IntOffset\(0, offsetY\.value\.roundToInt\(\)\) \}\n", "", ps)
+              ps = re.sub(r"\.pointerInput\(Unit\) \{.*?\n            \}\n", "", ps, flags=re.S)
+              open("PlayerScreen.kt", "w").write(ps)
 
           # --- FASE 1: TRADUCCIONES Y NEGRITA ---
           if os.path.exists("PlayerScreen.kt"):
