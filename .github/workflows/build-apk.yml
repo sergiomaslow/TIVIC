@@ -80,28 +80,15 @@ jobs:
               ts = ts.replace(old_p, new_p)
               open(tp, "w").write(ts)
 
-          # Guardar y restaurar última canción en Media.kt y Controller.kt
-          mp = "app/src/main/java/mx/carrusel/sonoro/Media.kt"
-          ms = open(mp).read()
-          if "lastSongId" not in ms:
-              ms = ms.replace(
-                  "fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) { prefs(ctx).edit().putBoolean(\"eq_on\", on).putString(\"eq_levels\", levels.joinToString(\",\")).apply() }",
-                  """fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) { prefs(ctx).edit().putBoolean("eq_on", on).putString("eq_levels", levels.joinToString(",")).apply() }
-              fun saveLastSong(ctx: Context, id: Long) { prefs(ctx).edit().putLong("last_song_id", id).apply() }
-              fun lastSongId(ctx: Context): Long? {
-                  val p = prefs(ctx)
-                  return if (p.contains("last_song_id")) p.getLong("last_song_id", -1L).takeIf { it != -1L } else null
-              }"""
-              )
-              open(mp, "w").write(ms)
-
           cp = "app/src/main/java/mx/carrusel/sonoro/Controller.kt"
           cs = open(cp).read()
           if "restoreLastSongIfNeeded" not in cs:
               cs = cs.replace(
                   "index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex\n    }",
                   """index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex
-                  current?.let { Store.saveLastSong(app, it.id) }
+                  current?.let {
+                      app.getSharedPreferences("carrusel", Context.MODE_PRIVATE).edit().putLong("last_song_id", it.id).apply()
+                  }
                   restoreLastSongIfNeeded()
               }
 
@@ -110,7 +97,10 @@ jobs:
                   if (restoredLastSong) return
                   val c = mc ?: return
                   if (c.mediaItemCount > 0 || songs.isEmpty()) return
-                  val lastId = Store.lastSongId(app) ?: return
+                  val prefs = app.getSharedPreferences("carrusel", Context.MODE_PRIVATE)
+                  if (!prefs.contains("last_song_id")) return
+                  val lastId = prefs.getLong("last_song_id", -1L)
+                  if (lastId == -1L) return
                   val idx = songs.indexOfFirst { it.id == lastId }
                   if (idx >= 0) {
                       restoredLastSong = true
@@ -155,7 +145,6 @@ jobs:
               ss = ss.replace("listOf(\"Canciones\", \"Playlists\", \"Carpetas\")", "listOf(AppPrefs.tr(\"Canciones\", \"Songs\"), AppPrefs.tr(\"Playlists\", \"Playlists\"), AppPrefs.tr(\"Carpetas\", \"Folders\"))")
               open(sp, "w").write(ss)
 
-          # Scroll automático a la canción activa en SongList
           ss = open(sp).read()
           if "songListState" not in ss:
               if "import androidx.compose.runtime.LaunchedEffect" not in ss:
@@ -206,7 +195,6 @@ jobs:
                           }""", ps, flags=re.S)
               open(pp, "w").write(ps)
 
-          # Deslizar hacia abajo en PlayerScreen para llamar a onClose()
           ps = open(pp).read()
           if "detectVerticalDragGestures" not in ps:
               ps = ps.replace(
