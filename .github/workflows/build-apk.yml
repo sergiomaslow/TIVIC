@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. MainActivity (Restaurado al `when` estable)
+          # 5. MainActivity (Restaurado al when básico)
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
               if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
@@ -141,10 +141,7 @@ jobs:
                     CoverFlowScreen(controller)
                 } else {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
-                        // La lista siempre se mantiene viva
                         HomeScreen(controller) { showPlayer = true }
-                        
-                        // El reproductor se superpone con animación
                         androidx.compose.animation.AnimatedVisibility(
                             visible = showPlayer,
                             enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
@@ -163,7 +160,7 @@ jobs:
                   ma = ma.replace(old_block, new_block)
                   open("MainActivity.kt", "w").write(ma)
 
-          # 6. Ajustes de Pantallas (Screens.kt) - Sin saltos y sin recargas
+          # 6. Ajustes de Pantallas (Screens.kt) - Sin recargas
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -201,17 +198,15 @@ jobs:
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               LazyColumn(Modifier.fillMaxSize()) {""",
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
-              // rememberSaveable mantiene la posición del scroll
               val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 7. PlayerScreen.kt - Slide Inteligente (Solo desde el encabezado)
+          # 7. PlayerScreen.kt - Slide Inteligente (Desde la barra superior)
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
-                  # (Mantenemos los ajustes visuales de shuffle/repeat)
                   ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
                   ps = ps.replace('Chip("Azar", active = c.shuffle) { c.toggleShuffle() }', """Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
                               val tint = if (c.shuffle) Palette.Accent else Palette.Muted
@@ -238,7 +233,6 @@ jobs:
                   open("PlayerScreen.kt", "w").write(ps)
 
               ps = open("PlayerScreen.kt").read()
-              # Lógica del Slide Inteligente
               if "dragDown" not in ps and "detectVerticalDragGestures" not in ps:
                   ps = ps.replace(
                       "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
@@ -248,8 +242,6 @@ jobs:
                       "import androidx.compose.foundation.layout.WindowInsets",
                       "import androidx.compose.foundation.layout.WindowInsets\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
                   )
-                  # El modificador .pointerInput va SOLO en la Row del encabezado
-                  # Buscamos la Row del encabezado que tiene "‹ Biblioteca"
                   old_header = """Row(
             Modifier
                 .fillMaxWidth()
@@ -278,10 +270,8 @@ jobs:
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)"""
-                  
                   if old_header in ps:
                       ps = ps.replace(old_header, new_header)
-                  
                   open("PlayerScreen.kt", "w").write(ps)
 
           # --- FASE 1: TRADUCCIONES Y NEGRITA ---
