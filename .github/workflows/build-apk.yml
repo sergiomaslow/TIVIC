@@ -133,7 +133,34 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Ajustes de Pantallas (Screens.kt) - MANTENER POSICIÓN DEL SCROLL
+          # 5. Modificar MainActivity para superponer pantallas
+          if os.path.exists("MainActivity.kt"):
+              ma = open("MainActivity.kt").read()
+              if "showPlayer -> PlayerScreen" in ma:
+                  old_block = """when {
+                    landscape -> CoverFlowScreen(controller)
+                    showPlayer -> PlayerScreen(controller) { showPlayer = false }
+                    else -> HomeScreen(controller) { showPlayer = true }
+                }"""
+                  new_block = """if (landscape) {
+                    CoverFlowScreen(controller)
+                } else {
+                    androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        HomeScreen(controller) { showPlayer = true }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = showPlayer,
+                            enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
+                            exit = androidx.compose.animation.slideOutVertically(targetOffsetY = { it }),
+                            modifier = androidx.compose.ui.Modifier.fillMaxSize()
+                        ) {
+                            PlayerScreen(controller) { showPlayer = false }
+                        }
+                    }
+                }"""
+                  ma = ma.replace(old_block, new_block)
+                  open("MainActivity.kt", "w").write(ma)
+
+          # 6. Ajustes de Pantallas (Screens.kt) - MANTENER POSICIÓN DEL SCROLL
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -177,7 +204,7 @@ jobs:
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 6. Ajustes del Reproductor (PlayerScreen.kt) - SLIDE OFFSET CORREGIDO
+          # 7. Ajustes del Reproductor (PlayerScreen.kt) - QUITAR LÓGICA DE OFFSET MANUAL
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
@@ -206,23 +233,19 @@ jobs:
                           }""", ps, flags=re.S)
                   open("PlayerScreen.kt", "w").write(ps)
 
+          # Limpiar la lógica anterior de drag en PlayerScreen para que AnimatedVisibility tome el control
+          if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
-              # Reemplazar el sistema de gestos con Animatable y Offset
               if "detectVerticalDragGestures" in ps:
                   ps = ps.replace(
-                      "import androidx.compose.foundation.gestures.detectVerticalDragGestures",
-                      "import androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.graphics.graphicsLayer\nimport androidx.compose.animation.core.Animatable\nimport androidx.compose.animation.core.tween"
+                      "import androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.graphics.graphicsLayer\nimport androidx.compose.animation.core.Animatable\nimport androidx.compose.animation.core.tween",
+                      ""
                   )
                   ps = ps.replace(
-                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
-                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n    var panel by remember { mutableIntStateOf(0) }"
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n    var panel by remember { mutableIntStateOf(0) }",
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }"
                   )
-                  # Usar offset en lugar de graphicsLayer
                   ps = ps.replace(
-                      """Modifier
-            .fillMaxSize()
-            .background(Palette.Bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing)""",
                       """Modifier
             .fillMaxSize()
             .offset { androidx.compose.ui.unit.IntOffset(0, offsetY.value.roundToInt()) }
@@ -248,6 +271,10 @@ jobs:
                     }
                 )
             }
+            .background(Palette.Bg)
+            .windowInsetsPadding(WindowInsets.safeDrawing)""",
+                      """Modifier
+            .fillMaxSize()
             .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)"""
                   )
