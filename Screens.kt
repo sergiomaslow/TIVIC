@@ -1,3 +1,5 @@
+package mx.carrusel.sonoro
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -50,47 +52,73 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
     var topMenuOpen by remember { mutableStateOf(false) }
 
     Column(
-        Modifier.fillMaxSize().background(Palette.Bg)
+        Modifier
+            .fillMaxSize()
+            .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
         Row(
-            Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(start = 20.dp, end = 20.dp, top = 20.dp, bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Text("TIVIC", style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Palette.Accent))
+            Text(
+                "TIVIC",
+                style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Palette.Accent)
+            )
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Label("${c.songs.size} PISTAS", color = Palette.Muted)
                 Spacer(Modifier.width(10.dp))
                 Box {
-                    Icon(Icons.Default.MoreVert, contentDescription = "Menu",
-                        tint = Palette.Text, modifier = Modifier.clickable { topMenuOpen = true })
-                    DropdownMenu(expanded = topMenuOpen, onDismissRequest = { topMenuOpen = false },
-                        modifier = Modifier.background(Palette.Surface)) {
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Menu",
+                        tint = Palette.Text,
+                        modifier = Modifier.clickable { topMenuOpen = true }
+                    )
+                    DropdownMenu(
+                        expanded = topMenuOpen,
+                        onDismissRequest = { topMenuOpen = false },
+                        modifier = Modifier.background(Palette.Surface)
+                    ) {
                         DropdownMenuItem(
                             text = { Text(if (AppPrefs.dark) "☀ Modo Claro" else "🌙 Modo Oscuro", color = Palette.Text) },
-                            onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false })
+                            onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false }
+                        )
                         DropdownMenuItem(
                             text = { Text(if (AppPrefs.lang == "es") "🌐 Español → English" else "🌐 English → Español", color = Palette.Text) },
-                            onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false })
+                            onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false }
+                        )
                     }
                 }
             }
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 4.dp)
-                .clip(RoundedCornerShape(10.dp)).background(if (AppPrefs.dark) Palette.Surface else Color(0xFFF0F0F0))
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 4.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(if (AppPrefs.dark) Palette.Surface else Color(0xFFF0F0F0))
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Icon(Icons.Default.Search, contentDescription = "Search",
-                tint = Palette.Muted, modifier = Modifier.size(20.dp))
+            Icon(
+                Icons.Default.Search,
+                contentDescription = "Search",
+                tint = Palette.Muted,
+                modifier = Modifier.size(20.dp)
+            )
             Spacer(Modifier.width(8.dp))
             BasicTextField(
-                value = query, onValueChange = { query = it }, singleLine = true,
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
                 textStyle = TextStyle(color = Palette.Text, fontSize = 14.sp),
-                cursorBrush = SolidColor(Palette.Accent), modifier = Modifier.weight(1f),
+                cursorBrush = SolidColor(Palette.Accent),
+                modifier = Modifier.weight(1f),
                 decorationBox = { inner ->
                     if (query.isEmpty()) Text("Buscar", color = Palette.Muted, fontSize = 14.sp)
                     inner()
@@ -99,13 +127,16 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
         }
 
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 10.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             val names = listOf("Canciones", "Playlists", "Carpetas")
             names.forEachIndexed { i, name ->
                 Box(
-                    Modifier.clip(RoundedCornerShape(50))
+                    Modifier
+                        .clip(RoundedCornerShape(50))
                         .background(if (tab == i) Palette.Accent else Color.Transparent)
                         .clickable {
                             tab = i
@@ -126,7 +157,6 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             }
         }
 
-        // Reproducido recientemente: ahora sí reproduce al presionar
         if (tab == 0 && query.isEmpty() && c.songs.isNotEmpty()) {
             val recent = c.songs.take(4)
             Column(Modifier.padding(vertical = 4.dp)) {
@@ -201,7 +231,11 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             }
         }
 
-        Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 12.dp)
+        ) {
             MiniPlayer(c, onOpenPlayer)
         }
     }
@@ -241,18 +275,30 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             title = { Text(m.song.title, color = Palette.Text, maxLines = 1, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Reproducir siguiente", color = Palette.Text,
-                        modifier = Modifier.fillMaxWidth().clickable { c.playNext(m.song); menu = null }.padding(vertical = 6.dp))
-                    Text("Agregar a la cola", color = Palette.Text,
-                        modifier = Modifier.fillMaxWidth().clickable { c.enqueue(m.song); menu = null }.padding(vertical = 6.dp))
-                    Text("Agregar a playlist", color = Palette.Text,
-                        modifier = Modifier.fillMaxWidth().clickable { addTo = m.song; menu = null }.padding(vertical = 6.dp))
+                    Text(
+                        "Reproducir siguiente",
+                        color = Palette.Text,
+                        modifier = Modifier.fillMaxWidth().clickable { c.playNext(m.song); menu = null }.padding(vertical = 6.dp)
+                    )
+                    Text(
+                        "Agregar a la cola",
+                        color = Palette.Text,
+                        modifier = Modifier.fillMaxWidth().clickable { c.enqueue(m.song); menu = null }.padding(vertical = 6.dp)
+                    )
+                    Text(
+                        "Agregar a playlist",
+                        color = Palette.Text,
+                        modifier = Modifier.fillMaxWidth().clickable { addTo = m.song; menu = null }.padding(vertical = 6.dp)
+                    )
                     if (m.playlistIndex != null) {
-                        Text("Quitar de esta playlist", color = Palette.Accent,
+                        Text(
+                            "Quitar de esta playlist",
+                            color = Palette.Accent,
                             modifier = Modifier.fillMaxWidth().clickable {
                                 c.removeFromPlaylist(m.playlistIndex, m.song.id)
                                 menu = null
-                            }.padding(vertical = 6.dp))
+                            }.padding(vertical = 6.dp)
+                        )
                     }
                 }
             },
@@ -270,18 +316,25 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     c.playlists.forEachIndexed { idx, p ->
-                        Text("${p.name} (${p.ids.size})", color = Palette.Text,
+                        Text(
+                            "${p.name} (${p.ids.size})",
+                            color = Palette.Text,
                             modifier = Modifier.fillMaxWidth().clickable {
                                 c.addToPlaylist(idx, songToAdd)
                                 addTo = null
-                            }.padding(vertical = 6.dp))
+                            }.padding(vertical = 6.dp)
+                        )
                     }
-                    Text("+ Nueva playlist con esta canción", color = Palette.Accent, fontWeight = FontWeight.SemiBold,
+                    Text(
+                        "+ Nueva playlist con esta canción",
+                        color = Palette.Accent,
+                        fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.fillMaxWidth().clickable {
                             newList = songToAdd
                             addTo = null
                             newListOpen = true
-                        }.padding(vertical = 6.dp))
+                        }.padding(vertical = 6.dp)
+                    )
                 }
             },
             confirmButton = {
@@ -304,20 +357,29 @@ private fun PlaylistsSection(
         val tracks = c.songsOf(playlist)
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { onOpenList(null) }) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.clickable { onOpenList(null) }
+                ) {
                     Icon(Icons.Default.ArrowBack, contentDescription = "Volver", tint = Palette.Accent)
                     Spacer(Modifier.width(8.dp))
                     Text(playlist.name, color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 }
-                Icon(Icons.Default.Delete, contentDescription = "Borrar playlist", tint = Palette.Muted,
+                Icon(
+                    Icons.Default.Delete,
+                    contentDescription = "Borrar playlist",
+                    tint = Palette.Muted,
                     modifier = Modifier.clickable {
                         c.deletePlaylist(openListIndex)
                         onOpenList(null)
-                    })
+                    }
+                )
             }
             if (tracks.isEmpty()) {
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
@@ -332,7 +394,9 @@ private fun PlaylistsSection(
 
     Column(Modifier.fillMaxSize()) {
         Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -352,7 +416,9 @@ private fun PlaylistsSection(
             LazyColumn(Modifier.fillMaxSize()) {
                 itemsIndexed(c.playlists) { idx, p ->
                     Row(
-                        Modifier.fillMaxWidth().clickable { onOpenList(idx) }
+                        Modifier
+                            .fillMaxWidth()
+                            .clickable { onOpenList(idx) }
                             .padding(horizontal = 20.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -382,7 +448,9 @@ private fun FoldersSection(
         }
         Column(Modifier.fillMaxSize()) {
             Row(
-                Modifier.fillMaxWidth().clickable { onSelectFolder(null) }
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { onSelectFolder(null) }
                     .padding(horizontal = 20.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -390,8 +458,11 @@ private fun FoldersSection(
                 Spacer(Modifier.width(8.dp))
                 Text(
                     selectedFolder.substringAfterLast('/').ifEmpty { selectedFolder },
-                    color = Palette.Text, fontSize = 16.sp, fontWeight = FontWeight.Bold,
-                    maxLines = 1, overflow = TextOverflow.Ellipsis
+                    color = Palette.Text,
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
             if (folderSongs.isEmpty()) {
@@ -405,28 +476,146 @@ private fun FoldersSection(
         return
     }
 
-    if (c.folders.isEmpty()) {
+    val folderList: List<Pair<String, Int>> = c.folders
+    if (folderList.isEmpty()) {
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Text("Sin carpetas", color = Palette.Muted)
         }
     } else {
         LazyColumn(Modifier.fillMaxSize()) {
-            items(c.folders, key = { it.first }) { (folderPath, count) ->
+            items(folderList, key = { pair -> pair.first }) { pair ->
+                val folderPath: String = pair.first
+                val count: Int = pair.second
                 val folderName = folderPath.substringAfterLast('/').ifEmpty { folderPath }
                 Row(
-                    Modifier.fillMaxWidth().clickable { onSelectFolder(folderPath) }
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectFolder(folderPath) }
                         .padding(horizontal = 20.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Icon(Icons.Default.Folder, contentDescription = null, tint = Palette.Accent, modifier = Modifier.size(28.dp))
                     Spacer(Modifier.width(12.dp))
                     Column(Modifier.weight(1f)) {
-                        Text(folderName, color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.SemiBold,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            folderName,
+                            color = Palette.Text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Text("$count pistas", color = Palette.Muted, fontSize = 12.sp)
                     }
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
+    LazyColumn(Modifier.fillMaxSize()) {
+        itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
+            val active = c.current?.id == s.id
+            Row(
+                Modifier
+                    .fillMaxWidth()
+                    .clickable { c.play(list, i) }
+                    .padding(start = 20.dp, end = 20.dp, top = 2.dp, bottom = 2.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                CoverArt(s, Modifier.size(44.dp), 6.dp)
+                Spacer(Modifier.width(12.dp))
+                Column(Modifier.weight(1f).padding(end = 8.dp)) {
+                    Text(
+                        s.title,
+                        style = TextStyle(
+                            color = if (active) Palette.Accent else Palette.Text,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        s.artist,
+                        style = TextStyle(color = Palette.Muted, fontSize = 12.sp),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Text(formatTime(s.durationMs), style = mono(10.sp, Palette.Muted))
+                Icon(
+                    Icons.Default.MoreVert,
+                    contentDescription = "More",
+                    tint = Palette.Muted,
+                    modifier = Modifier
+                        .clickable { onMore(s) }
+                        .padding(start = 8.dp)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+fun MiniPlayer(c: PlayerController, onOpen: () -> Unit) {
+    val s = c.current ?: return
+    val frac = if (c.duration > 0)
+        (c.position.toFloat() / c.duration.toFloat()).coerceIn(0f, 1f) else 0f
+    Column(
+        Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(16.dp))
+            .background(Palette.Accent)
+            .clickable(onClick = onOpen)
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(2.dp)
+                .background(Color.White.copy(alpha = 0.3f))
+        ) {
+            Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Color.White))
+        }
+        Row(
+            Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            CoverArt(s, Modifier.size(42.dp), 6.dp)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(
+                    s.title,
+                    style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    s.artist,
+                    style = TextStyle(color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Icon(
+                if (c.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
+                contentDescription = "Play/Pause",
+                tint = Color.White,
+                modifier = Modifier
+                    .clickable { c.toggle() }
+                    .size(32.dp)
+            )
+            Spacer(Modifier.width(12.dp))
+            Icon(
+                Icons.Default.SkipNext,
+                contentDescription = "Next",
+                tint = Color.White,
+                modifier = Modifier
+                    .clickable { c.next() }
+                    .size(32.dp)
+            )
         }
     }
 }
