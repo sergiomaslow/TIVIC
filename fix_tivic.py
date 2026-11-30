@@ -166,7 +166,7 @@ if os.path.exists("Screens.kt"):
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - EVITAR EL CONFLICTO DE SINCRONIZACIÓN
+# 7. PlayerScreen.kt - EVITAR EL CONFLICTO CON INITIAL PAGE
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
     if "HorizontalPager" not in ps:
@@ -178,15 +178,15 @@ if os.path.exists("PlayerScreen.kt"):
             "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
             """fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var panel by remember { mutableIntStateOf(0) }
-    val pagerState = rememberPagerState(pageCount = { c.songs.size })
     
-    // Sincronizar SOLO si la canción cambió desde fuera (desde la lista o botones)
+    // AQUI ESTA LA MAGIA: Nace directamente en la cancion actual
+    val pagerState = rememberPagerState(initialPage = c.index.coerceIn(0, (c.songs.size - 1).coerceAtLeast(0))) { c.songs.size }
+    
     LaunchedEffect(c.index) {
         if (c.index in 0 until c.songs.size && pagerState.currentPage != c.index) {
             pagerState.scrollToPage(c.index)
         }
     }
-    // Sincronizar SOLO cuando el usuario desliza manualmente la carátula
     LaunchedEffect(pagerState.currentPage) {
         if (pagerState.currentPage != c.index && !pagerState.isScrollInProgress) {
             c.skipTo(pagerState.currentPage)
