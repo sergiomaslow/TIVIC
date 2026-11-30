@@ -2,11 +2,9 @@ package mx.carrusel.sonoro
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.layout.*
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Slider
@@ -38,16 +36,10 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var dragAmount by remember { mutableFloatStateOf(0f) }
 
     Column(
-        Modifier
-            .fillMaxSize()
-            .background(Palette.Bg)
-            .windowInsetsPadding(WindowInsets.safeDrawing)
+        Modifier.fillMaxSize().background(Palette.Bg).windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        // Header
         Row(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 16.dp),
+            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
@@ -55,13 +47,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             Text(AppPrefs.tr("REPRODUCIENDO", "NOW PLAYING"), style = mono(10.sp, Palette.Text))
         }
 
-        // Carátula Central con Swipe
-        Box(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth(),
-            contentAlignment = Alignment.Center,
-        ) {
+        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (panel) {
                 1 -> QueuePanel(c)
                 2 -> LyricsPanel(c, s)
@@ -69,81 +55,43 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 4 -> SleepPanel()
                 else -> {
                     Box(
-                        Modifier
-                            .fillMaxWidth(0.85f)
-                            .aspectRatio(1f)
-                            .clip(RoundedCornerShape(16.dp))
+                        Modifier.fillMaxWidth(0.85f).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
                             .pointerInput(Unit) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
-                                        if (dragAmount > 150f) c.previous()
-                                        else if (dragAmount < -150f) c.next()
+                                        if (dragAmount > 150f) c.previous() else if (dragAmount < -150f) c.next()
                                         dragAmount = 0f
                                     },
-                                    onHorizontalDrag = { change, drag ->
-                                        change.consume()
-                                        dragAmount += drag
-                                    }
+                                    onHorizontalDrag = { change, drag -> change.consume(); dragAmount += drag }
                                 )
                             },
                         contentAlignment = Alignment.Center
-                    ) {
-                        CoverArt(s, Modifier.fillMaxSize(), 0.dp)
-                    }
+                    ) { CoverArt(s, Modifier.fillMaxSize(), 0.dp) }
                 }
             }
         }
 
-        // Controles Inferiores
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 24.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
-            
-            Text(
-                s?.title ?: "Nada en reproducción",
-                style = thin(22.sp, Palette.Text),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-                textAlign = TextAlign.Center,
-            )
-            Text(
-                (s?.artist ?: "Artista desconocido"),
-                style = thin(12.sp, Palette.Muted),
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-
+            Text(s?.title ?: "Nada en reproducción", style = thin(22.sp, Palette.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
+            Text((s?.artist ?: "Artista desconocido"), style = thin(12.sp, Palette.Muted), maxLines = 1, overflow = TextOverflow.Ellipsis)
             Spacer(Modifier.height(16.dp))
 
             val total = if (c.duration > 0) c.duration.toFloat() else 1f
             val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
-            
             Slider(
                 value = shown,
                 onValueChange = { seeking = true; seekValue = it },
                 onValueChangeFinished = { c.seek((seekValue * total).toLong()); seeking = false },
-                colors = SliderDefaults.colors(
-                    thumbColor = Palette.Accent,
-                    activeTrackColor = Palette.Accent,
-                    inactiveTrackColor = Palette.Line,
-                ),
+                colors = SliderDefaults.colors(thumbColor = Palette.Accent, activeTrackColor = Palette.Accent, inactiveTrackColor = Palette.Line),
             )
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(formatTime(if (seeking) (seekValue * total).toLong() else c.position), style = mono(10.sp, Palette.Muted))
                 Text(formatTime(c.duration), style = mono(10.sp, Palette.Muted))
             }
-
             Spacer(Modifier.height(16.dp))
 
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
                 Box(Modifier.size(40.dp).clip(CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
                     IconShuffle(if (c.shuffle) Palette.Accent else Palette.Muted)
                 }
@@ -163,17 +111,8 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             }
 
             Spacer(Modifier.height(24.dp))
-            
-            Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-            ) {
-                val names = listOf(
-                    AppPrefs.tr("COLA", "QUEUE"),
-                    AppPrefs.tr("LETRA", "LYRICS"),
-                    "EQ",
-                    AppPrefs.tr("TEMPORIZADOR", "SLEEP")
-                )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
+                val names = listOf(AppPrefs.tr("COLA", "QUEUE"), AppPrefs.tr("LETRA", "LYRICS"), "EQ", AppPrefs.tr("TEMPORIZADOR", "SLEEP"))
                 names.forEachIndexed { i, name ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(20.dp).background(if (panel == i + 1) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape))
@@ -191,9 +130,14 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 fun IconShuffle(tint: Color) {
     Canvas(Modifier.size(20.dp)) {
         val w = size.width; val h = size.height
-        val st = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(tint, Offset(w*0.2f, h*0.3f), Offset(w*0.8f, h*0.7f), st.width)
-        drawLine(tint, Offset(w*0.2f, h*0.7f), Offset(w*0.8f, h*0.3f), st.width)
+        val st = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val p1 = Path().apply { moveTo(w * 0.15f, h * 0.3f); lineTo(w * 0.4f, h * 0.3f); lineTo(w * 0.6f, h * 0.7f); lineTo(w * 0.85f, h * 0.7f) }
+        val p2 = Path().apply { moveTo(w * 0.15f, h * 0.7f); lineTo(w * 0.4f, h * 0.7f); lineTo(w * 0.6f, h * 0.3f); lineTo(w * 0.85f, h * 0.3f) }
+        drawPath(p1, tint, style = st); drawPath(p2, tint, style = st)
+        drawLine(tint, Offset(w * 0.75f, h * 0.2f), Offset(w * 0.85f, h * 0.3f), st.width, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.75f, h * 0.4f), Offset(w * 0.85f, h * 0.3f), st.width, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.75f, h * 0.6f), Offset(w * 0.85f, h * 0.7f), st.width, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.75f, h * 0.8f), Offset(w * 0.85f, h * 0.7f), st.width, StrokeCap.Round)
     }
 }
 
@@ -201,9 +145,14 @@ fun IconShuffle(tint: Color) {
 fun IconRepeat(one: Boolean, tint: Color) {
     Canvas(Modifier.size(20.dp)) {
         val w = size.width; val h = size.height
-        val st = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round)
-        drawLine(tint, Offset(w*0.2f, h*0.4f), Offset(w*0.8f, h*0.4f), st.width)
-        drawLine(tint, Offset(w*0.8f, h*0.6f), Offset(w*0.2f, h*0.6f), st.width)
-        if (one) drawCircle(tint, 2.dp.toPx(), Offset(w*0.5f, h*0.5f))
+        val st = Stroke(1.5.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
+        val pTop = Path().apply { moveTo(w * 0.2f, h * 0.45f); lineTo(w * 0.2f, h * 0.3f); lineTo(w * 0.8f, h * 0.3f) }
+        val pBot = Path().apply { moveTo(w * 0.8f, h * 0.55f); lineTo(w * 0.8f, h * 0.7f); lineTo(w * 0.2f, h * 0.7f) }
+        drawPath(pTop, tint, style = st); drawPath(pBot, tint, style = st)
+        drawLine(tint, Offset(w * 0.7f, h * 0.2f), Offset(w * 0.8f, h * 0.3f), st.width, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.7f, h * 0.4f), Offset(w * 0.8f, h * 0.3f), st.width, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.3f, h * 0.6f), Offset(w * 0.2f, h * 0.7f), st.width, StrokeCap.Round)
+        drawLine(tint, Offset(w * 0.3f, h * 0.8f), Offset(w * 0.2f, h * 0.7f), st.width, StrokeCap.Round)
+        if (one) drawCircle(tint, 2.dp.toPx(), Offset(w * 0.5f, h * 0.5f))
     }
 }
