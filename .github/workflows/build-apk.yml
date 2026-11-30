@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Ajustes de Pantallas (Screens.kt) - MANTENER LISTA VIVA EN MEMORIA
+          # 5. Ajustes de Pantallas (Screens.kt) - MANTENER POSICIÓN DEL SCROLL
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -171,12 +171,13 @@ jobs:
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               LazyColumn(Modifier.fillMaxSize()) {""",
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
-              val songListState = rememberLazyListState()
+              // rememberSaveable mantiene la posición del scroll aunque la pantalla se reconstruya
+              val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 6. Ajustes del Reproductor (PlayerScreen.kt) - TRANSICIÓN SUAVE Y LIGERA
+          # 6. Ajustes del Reproductor (PlayerScreen.kt) - SLIDE OFFSET CORREGIDO
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
@@ -206,6 +207,7 @@ jobs:
                   open("PlayerScreen.kt", "w").write(ps)
 
               ps = open("PlayerScreen.kt").read()
+              # Reemplazar el sistema de gestos con Animatable y Offset
               if "detectVerticalDragGestures" in ps:
                   ps = ps.replace(
                       "import androidx.compose.foundation.gestures.detectVerticalDragGestures",
@@ -215,6 +217,7 @@ jobs:
                       "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
                       "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n    var panel by remember { mutableIntStateOf(0) }"
                   )
+                  # Usar offset en lugar de graphicsLayer
                   ps = ps.replace(
                       """Modifier
             .fillMaxSize()
@@ -222,7 +225,7 @@ jobs:
             .windowInsetsPadding(WindowInsets.safeDrawing)""",
                       """Modifier
             .fillMaxSize()
-            .graphicsLayer { translationY = offsetY.value }
+            .offset { androidx.compose.ui.unit.IntOffset(0, offsetY.value.roundToInt()) }
             .pointerInput(Unit) {
                 detectVerticalDragGestures(
                     onDragEnd = {
