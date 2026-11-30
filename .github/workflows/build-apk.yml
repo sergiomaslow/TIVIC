@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Ajustes de Pantallas (Screens.kt) - OPTIMIZACIÓN DE LISTA
+          # 5. Ajustes de Pantallas (Screens.kt) - MANTENER LISTA VIVA EN MEMORIA
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -172,18 +172,11 @@ jobs:
               LazyColumn(Modifier.fillMaxSize()) {""",
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               val songListState = rememberLazyListState()
-              val activeSongId = c.current?.id
-              LaunchedEffect(list, activeSongId) {
-                  if (activeSongId != null) {
-                      val idx = list.indexOfFirst { it.id == activeSongId }
-                      if (idx >= 0) songListState.animateScrollToItem((idx - 2).coerceAtLeast(0))
-                  }
-              }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 6. Ajustes del Reproductor (PlayerScreen.kt) - OPTIMIZACIÓN DE TRANSICIÓN
+          # 6. Ajustes del Reproductor (PlayerScreen.kt) - TRANSICIÓN SUAVE Y LIGERA
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
@@ -213,31 +206,47 @@ jobs:
                   open("PlayerScreen.kt", "w").write(ps)
 
               ps = open("PlayerScreen.kt").read()
-              if "detectVerticalDragGestures" not in ps:
+              if "detectVerticalDragGestures" in ps:
                   ps = ps.replace(
-                      "import androidx.compose.foundation.clickable",
-                      "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
+                      "import androidx.compose.foundation.gestures.detectVerticalDragGestures",
+                      "import androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.graphics.graphicsLayer\nimport androidx.compose.animation.core.Animatable\nimport androidx.compose.animation.core.tween"
                   )
                   ps = ps.replace(
-                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
-                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n                var dragDown by remember { mutableFloatStateOf(0f) }"
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var panel by remember { mutableIntStateOf(0) }",
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n    var panel by remember { mutableIntStateOf(0) }"
                   )
                   ps = ps.replace(
-                      "Modifier\n            .fillMaxSize()",
                       """Modifier
-                      .fillMaxSize()
-                      .pointerInput(Unit) {
-                          detectVerticalDragGestures(
-                              onDragEnd = {
-                                  if (dragDown > 140f) onClose()
-                                  dragDown = 0f
-                              },
-                              onDragCancel = { dragDown = 0f },
-                              onVerticalDrag = { _, dragAmount ->
-                                  if (dragAmount > 0f) dragDown += dragAmount
-                              }
-                          )
-                      }"""
+            .fillMaxSize()
+            .background(Palette.Bg)
+            .windowInsetsPadding(WindowInsets.safeDrawing)""",
+                      """Modifier
+            .fillMaxSize()
+            .graphicsLayer { translationY = offsetY.value }
+            .pointerInput(Unit) {
+                detectVerticalDragGestures(
+                    onDragEnd = {
+                        if (offsetY.value > 200f) {
+                            scope.launch {
+                                offsetY.animateTo(2000f, tween(250))
+                                onClose()
+                                offsetY.snapTo(0f)
+                            }
+                        } else {
+                            scope.launch { offsetY.animateTo(0f, tween(200)) }
+                        }
+                    },
+                    onVerticalDrag = { change, dragAmount ->
+                        change.consume()
+                        scope.launch {
+                            val newValue = (offsetY.value + dragAmount).coerceAtLeast(0f)
+                            offsetY.snapTo(newValue)
+                        }
+                    }
+                )
+            }
+            .background(Palette.Bg)
+            .windowInsetsPadding(WindowInsets.safeDrawing)"""
                   )
                   open("PlayerScreen.kt", "w").write(ps)
 
