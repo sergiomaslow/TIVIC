@@ -34,25 +34,35 @@ jobs:
             convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           fi
 
-          python3 -c '
-          import glob, re
-          for p in glob.glob("app/src/main/java/mx/carrusel/sonoro/*.kt"):
+          cat << 'EOF' > fix_tivic.py
+          import glob, re, os
+
+          os.chdir("app/src/main/java/mx/carrusel/sonoro")
+
+          # 1. Renombrar el paquete
+          for p in glob.glob("*.kt"):
               s = open(p).read()
               s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
-              if "CoverFlowBody" in s:
-                  s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
-                  s = s.replace("d * 0.78f", "d * 0.85f").replace("0.78f + (a - 1f) * 0.20f", "0.85f + (a - 1f) * 0.28f")
-                  s = s.replace("(a - 3f).coerceIn(0f, 1f)", "(a - 8.5f).coerceIn(0f, 1f)").replace("0.01f", "0.15f")
-                  s = s.replace("val song = items[i]", "val song = items[i]\n                androidx.compose.runtime.key(song.id) {")
-                  s = s.replace("// Encabezado", "}\n\n            // Encabezado")
               open(p, "w").write(s)
 
-          tp = "app/src/main/java/mx/carrusel/sonoro/Theme.kt"
-          ts = open(tp).read()
-          if "AppPrefs" not in ts:
-              ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
-              old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S).group(0)
-              new_p = """object AppPrefs {
+          # 2. Ajustes al CoverFlow
+          if os.path.exists("CoverFlow.kt"):
+              s = open("CoverFlow.kt").read()
+              s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
+              s = s.replace("d * 0.78f", "d * 0.85f").replace("0.78f + (a - 1f) * 0.20f", "0.85f + (a - 1f) * 0.28f")
+              s = s.replace("(a - 3f).coerceIn(0f, 1f)", "(a - 8.5f).coerceIn(0f, 1f)").replace("0.01f", "0.15f")
+              s = s.replace("val song = items[i]", "val song = items[i]\n                androidx.compose.runtime.key(song.id) {")
+              s = s.replace("// Encabezado", "}\n\n            // Encabezado")
+              open("CoverFlow.kt", "w").write(s)
+
+          # 3. Ajustes de Tema (Theme.kt)
+          if os.path.exists("Theme.kt"):
+              ts = open("Theme.kt").read()
+              if "AppPrefs" not in ts:
+                  ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
+                  old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S)
+                  if old_p:
+                      new_p = """object AppPrefs {
               var dark by mutableStateOf(true)
               var lang by mutableStateOf("es")
               fun load(ctx: Context) { val p = ctx.applicationContext.getSharedPreferences("carrusel", 0); dark = p.getBoolean("dark_theme", true); lang = p.getString("app_lang", "es") ?: "es" }
@@ -77,15 +87,16 @@ jobs:
                        else lightColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
               MaterialTheme(colorScheme = cs, content = content)
           }"""
-              ts = ts.replace(old_p, new_p)
-              open(tp, "w").write(ts)
+                      ts = ts.replace(old_p.group(0), new_p)
+                      open("Theme.kt", "w").write(ts)
 
-          cp = "app/src/main/java/mx/carrusel/sonoro/Controller.kt"
-          cs = open(cp).read()
-          if "restoreLastSongIfNeeded" not in cs:
-              cs = cs.replace(
-                  "index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex\n    }",
-                  """index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex
+          # 4. Ajustes del Controlador (Controller.kt)
+          if os.path.exists("Controller.kt"):
+              cs = open("Controller.kt").read()
+              if "restoreLastSongIfNeeded" not in cs:
+                  cs = cs.replace(
+                      "index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex\n    }",
+                      """index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex
                   current?.let {
                       app.getSharedPreferences("carrusel", Context.MODE_PRIVATE).edit().putLong("last_song_id", it.id).apply()
                   }
@@ -109,22 +120,24 @@ jobs:
                       syncQueue()
                   }
               }"""
-              )
-              cs = cs.replace(
-                  "songs = list\n                folders = fl\n                scanning = false",
-                  """songs = list
+                  )
+                  cs = cs.replace(
+                      "songs = list\n                folders = fl\n                scanning = false",
+                      """songs = list
                   folders = fl
                   scanning = false
                   restoreLastSongIfNeeded()"""
-              )
-              open(cp, "w").write(cs)
+                  )
+                  open("Controller.kt", "w").write(cs)
 
-          sp = "app/src/main/java/mx/carrusel/sonoro/Screens.kt"
-          ss = open(sp).read()
-          if "topMenuOpen" not in ss:
-              ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
-              old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S).group(0)
-              new_h = """val appCtx = LocalContext.current
+          # 5. Ajustes de Pantallas (Screens.kt)
+          if os.path.exists("Screens.kt"):
+              ss = open("Screens.kt").read()
+              if "topMenuOpen" not in ss:
+                  ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
+                  old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S)
+                  if old_h:
+                      new_h = """val appCtx = LocalContext.current
                   var topMenuOpen by remember { mutableStateOf(false) }
                   Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                       Column { Label(AppPrefs.tr("biblioteca", "library")); Text("TIVIC", style = thin(34.sp)) }
@@ -141,20 +154,20 @@ jobs:
                           }
                       }
                   }"""
-              ss = ss.replace(old_h, new_h).replace("Text(\"BUSCAR\", style = mono(12.sp))", "Text(AppPrefs.tr(\"BUSCAR\", \"SEARCH\"), style = mono(12.sp))")
-              ss = ss.replace("listOf(\"Canciones\", \"Playlists\", \"Carpetas\")", "listOf(AppPrefs.tr(\"Canciones\", \"Songs\"), AppPrefs.tr(\"Playlists\", \"Playlists\"), AppPrefs.tr(\"Carpetas\", \"Folders\"))")
-              open(sp, "w").write(ss)
+                      ss = ss.replace(old_h.group(0), new_h).replace('Text("BUSCAR", style = mono(12.sp))', 'Text(AppPrefs.tr("BUSCAR", "SEARCH"), style = mono(12.sp))')
+                      ss = ss.replace('listOf("Canciones", "Playlists", "Carpetas")', 'listOf(AppPrefs.tr("Canciones", "Songs"), AppPrefs.tr("Playlists", "Playlists"), AppPrefs.tr("Carpetas", "Folders"))')
+                  open("Screens.kt", "w").write(ss)
 
-          ss = open(sp).read()
-          if "songListState" not in ss:
-              if "import androidx.compose.runtime.LaunchedEffect" not in ss:
-                  ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
-              if "import androidx.compose.foundation.lazy.rememberLazyListState" not in ss:
-                  ss = ss.replace("import androidx.compose.foundation.lazy.itemsIndexed", "import androidx.compose.foundation.lazy.itemsIndexed\nimport androidx.compose.foundation.lazy.rememberLazyListState")
-              ss = ss.replace(
-                  """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
+              ss = open("Screens.kt").read()
+              if "songListState" not in ss:
+                  if "import androidx.compose.runtime.LaunchedEffect" not in ss:
+                      ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
+                  if "import androidx.compose.foundation.lazy.rememberLazyListState" not in ss:
+                      ss = ss.replace("import androidx.compose.foundation.lazy.itemsIndexed", "import androidx.compose.foundation.lazy.itemsIndexed\nimport androidx.compose.foundation.lazy.rememberLazyListState")
+                  ss = ss.replace(
+                      """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               LazyColumn(Modifier.fillMaxSize()) {""",
-                  """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
+                      """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               val songListState = rememberLazyListState()
               val activeSongId = c.current?.id
               LaunchedEffect(list, activeSongId) {
@@ -164,14 +177,15 @@ jobs:
                   }
               }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
-              )
-              open(sp, "w").write(ss)
+                  )
+                  open("Screens.kt", "w").write(ss)
 
-          pp = "app/src/main/java/mx/carrusel/sonoro/PlayerScreen.kt"
-          ps = open(pp).read()
-          if "Chip(\"Azar\"" in ps:
-              ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
-              ps = ps.replace("Chip(\"Azar\", active = c.shuffle) { c.toggleShuffle() }", """Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
+          # 6. Ajustes del Reproductor (PlayerScreen.kt)
+          if os.path.exists("PlayerScreen.kt"):
+              ps = open("PlayerScreen.kt").read()
+              if 'Chip("Azar"' in ps:
+                  ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
+                  ps = ps.replace('Chip("Azar", active = c.shuffle) { c.toggleShuffle() }', """Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
                               val tint = if (c.shuffle) Palette.Accent else Palette.Muted
                               Canvas(Modifier.size(18.dp)) {
                                   val w = size.width; val h = size.height; val st = Stroke(1.6.dp.toPx(), cap = StrokeCap.Round, join = StrokeJoin.Round)
@@ -181,7 +195,7 @@ jobs:
                                   drawLine(tint, Offset(w*0.75f, h*0.6f), Offset(w*0.85f, h*0.7f), st.width, StrokeCap.Round); drawLine(tint, Offset(w*0.75f, h*0.8f), Offset(w*0.85f, h*0.7f), st.width, StrokeCap.Round)
                               }
                           }""")
-              ps = re.sub(r"Chip\(\s*when \(c\.repeat\).*?\{ c\.cycleRepeat\(\) \}", """val repOn = c.repeat != Player.REPEAT_MODE_OFF
+                  ps = re.sub(r"Chip\(\s*when \(c\.repeat\).*?\{ c\.cycleRepeat\(\) \}", """val repOn = c.repeat != Player.REPEAT_MODE_OFF
                           Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (repOn) Palette.Accent else Palette.Line, CircleShape).clickable { c.cycleRepeat() }, contentAlignment = Alignment.Center) {
                               val tint = if (repOn) Palette.Accent else Palette.Muted
                               Canvas(Modifier.size(18.dp)) {
@@ -193,21 +207,21 @@ jobs:
                                   if (c.repeat == Player.REPEAT_MODE_ONE) drawCircle(tint, 2.2.dp.toPx(), Offset(w*0.5f, h*0.5f))
                               }
                           }""", ps, flags=re.S)
-              open(pp, "w").write(ps)
+                  open("PlayerScreen.kt", "w").write(ps)
 
-          ps = open(pp).read()
-          if "detectVerticalDragGestures" not in ps:
-              ps = ps.replace(
-                  "import androidx.compose.foundation.clickable",
-                  "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
-              )
-              ps = ps.replace(
-                  "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
-                  "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n                var dragDown by remember { mutableFloatStateOf(0f) }"
-              )
-              ps = ps.replace(
-                  "Modifier\n            .fillMaxSize()",
-                  """Modifier
+              ps = open("PlayerScreen.kt").read()
+              if "detectVerticalDragGestures" not in ps:
+                  ps = ps.replace(
+                      "import androidx.compose.foundation.clickable",
+                      "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
+                  )
+                  ps = ps.replace(
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n                var dragDown by remember { mutableFloatStateOf(0f) }"
+                  )
+                  ps = ps.replace(
+                      "Modifier\n            .fillMaxSize()",
+                      """Modifier
                       .fillMaxSize()
                       .pointerInput(Unit) {
                           detectVerticalDragGestures(
@@ -221,40 +235,41 @@ jobs:
                               }
                           )
                       }"""
-              )
-              open(pp, "w").write(ps)
+                  )
+                  open("PlayerScreen.kt", "w").write(ps)
 
           # --- FASE 1: TRADUCCIONES Y NEGRITA ---
           
-          # 1. PlayerScreen.kt: Traducir botones
-          ps = open(pp).read()
-          ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
-          ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
-          ps = ps.replace('val names = listOf("Cola", "Letra", "EQ", "Temporizador")', 'val names = listOf(AppPrefs.tr("Cola", "Queue"), AppPrefs.tr("Letra", "Lyrics"), "EQ", AppPrefs.tr("Temporizador", "Sleep Timer"))')
-          ps = ps.replace('s?.title ?: "Nada en reproducción"', 's?.title ?: AppPrefs.tr("Nada en reproducción", "Nothing playing")')
-          ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
-          open(pp, "w").write(ps)
+          if os.path.exists("PlayerScreen.kt"):
+              ps = open("PlayerScreen.kt").read()
+              ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
+              ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
+              ps = ps.replace('val names = listOf("Cola", "Letra", "EQ", "Temporizador")', 'val names = listOf(AppPrefs.tr("Cola", "Queue"), AppPrefs.tr("Letra", "Lyrics"), "EQ", AppPrefs.tr("Temporizador", "Sleep Timer"))')
+              ps = ps.replace('s?.title ?: "Nada en reproducción"', 's?.title ?: AppPrefs.tr("Nada en reproducción", "Nothing playing")')
+              ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
+              open("PlayerScreen.kt", "w").write(ps)
 
-          # 2. Panels.kt: Traducir paneles (Cola, Letras, EQ, Temporizador) y poner Letra en Negrita
-          panp = "app/src/main/java/mx/carrusel/sonoro/Panels.kt"
-          pans = open(panp).read()
-          # Traducciones Panel Cola
-          pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
-          pans = pans.replace('"La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla."', 'AppPrefs.tr("La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla.", "Queue is empty. Tap a song in the library or use ⋯ to add it.")')
-          # Traducciones Panel Letras
-          pans = pans.replace('Chip(if (searching) "Buscando…" else "Buscar")', 'Chip(if (searching) AppPrefs.tr("Buscando…", "Searching…") else AppPrefs.tr("Buscar", "Search"))')
-          pans = pans.replace('Chip("Importar")', 'Chip(AppPrefs.tr("Importar", "Import"))')
-          pans = pans.replace('Chip(if (text == null) "Escribir" else "Editar")', 'Chip(if (text == null) AppPrefs.tr("Escribir", "Write") else AppPrefs.tr("Editar", "Edit"))')
-          pans = pans.replace('Chip("Borrar")', 'Chip(AppPrefs.tr("Borrar", "Delete"))')
-          pans = pans.replace('"Guardada sin conexión"', 'AppPrefs.tr("Guardada sin conexión", "Saved offline")')
-          pans = pans.replace('"Sin letra en línea (sin red o no encontrada)"', 'AppPrefs.tr("Sin letra en línea (sin red o no encontrada)", "No lyrics online (no network or not found)")')
-          # Letra en Negrita (Modificamos el TextStyle de las líneas)
-          pans = pans.replace(
-              'style = thin(if (i == current) 20.sp else 16.sp, if (i == current) Palette.Accent else Palette.Muted),',
-              'style = TextStyle(color = if (i == current) Palette.Accent else Palette.Muted, fontSize = if (i == current) 20.sp else 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),'
-          )
-          open(panp, "w").write(pans)
-          '
+          if os.path.exists("Panels.kt"):
+              pans = open("Panels.kt").read()
+              # Traducciones Panel Cola
+              pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
+              pans = pans.replace('"La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla."', 'AppPrefs.tr("La cola está vacía. Toca una canción de la biblioteca o usa ⋯ para agregarla.", "Queue is empty. Tap a song in the library or use ⋯ to add it.")')
+              # Traducciones Panel Letras
+              pans = pans.replace('Chip(if (searching) "Buscando…" else "Buscar")', 'Chip(if (searching) AppPrefs.tr("Buscando…", "Searching…") else AppPrefs.tr("Buscar", "Search"))')
+              pans = pans.replace('Chip("Importar")', 'Chip(AppPrefs.tr("Importar", "Import"))')
+              pans = pans.replace('Chip(if (text == null) "Escribir" else "Editar")', 'Chip(if (text == null) AppPrefs.tr("Escribir", "Write") else AppPrefs.tr("Editar", "Edit"))')
+              pans = pans.replace('Chip("Borrar")', 'Chip(AppPrefs.tr("Borrar", "Delete"))')
+              pans = pans.replace('"Guardada sin conexión"', 'AppPrefs.tr("Guardada sin conexión", "Saved offline")')
+              pans = pans.replace('"Sin letra en línea (sin red o no encontrada)"', 'AppPrefs.tr("Sin letra en línea (sin red o no encontrada)", "No lyrics online (no network or not found)")')
+              # Letra en Negrita (Modificamos el TextStyle de las líneas)
+              pans = pans.replace(
+                  'style = thin(if (i == current) 20.sp else 16.sp, if (i == current) Palette.Accent else Palette.Muted),',
+                  'style = TextStyle(color = if (i == current) Palette.Accent else Palette.Muted, fontSize = if (i == current) 20.sp else 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),'
+              )
+              open("Panels.kt", "w").write(pans)
+          EOF
+
+          python3 fix_tivic.py
 
           if [ ! -f settings.gradle.kts ]; then
             printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
