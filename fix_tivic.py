@@ -56,7 +56,7 @@ fun AppTheme(content: @Composable () -> Unit) {
             ts = ts.replace(old_p.group(0), new_p)
             open("Theme.kt", "w").write(ts)
 
-# 4. Ajustes del Controlador (Controller.kt)
+# 4. Ajustes del Controlador (Controller.kt) - Restaurar última canción
 if os.path.exists("Controller.kt"):
     cs = open("Controller.kt").read()
     if "restoreLastSongIfNeeded" not in cs:
@@ -96,7 +96,7 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 5. MainActivity
+# 5. MainActivity - Volver a la navegación básica (sin Box ni AnimatedVisibility)
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
     if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
@@ -123,51 +123,42 @@ if os.path.exists("MainActivity.kt"):
         ma = ma.replace(old_block, new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 6. Screens.kt
+# 6. Screens.kt - Guardar posición de la lista y centrar en canción actual
 if os.path.exists("Screens.kt"):
-    ss = open("Screens.kt").read()
-    if "topMenuOpen" not in ss:
-        ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
-        old_h = re.search(r"// Encabezado.*?Row\(.*?\n        \}", ss, re.S)
-        if old_h:
-            new_h = """val appCtx = LocalContext.current
-        var topMenuOpen by remember { mutableStateOf(false) }
-        Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-            Column { Label(AppPrefs.tr("biblioteca", "library")); Text("TIVIC", style = thin(34.sp)) }
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                Label(if (c.scanning) AppPrefs.tr("buscando…", "scanning…") else "${c.songs.size} ${AppPrefs.tr("pistas", "tracks")}")
-                Box {
-                    Column(Modifier.clickable { topMenuOpen = true }.padding(6.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        repeat(3) { Box(Modifier.width(20.dp).height(2.dp).background(Palette.Text)) }
-                    }
-                    DropdownMenu(expanded = topMenuOpen, onDismissRequest = { topMenuOpen = false }, modifier = Modifier.background(Palette.Surface)) {
-                        DropdownMenuItem(text = { Text(if (AppPrefs.dark) AppPrefs.tr("☀ Modo Claro", "☀ Light Mode") else AppPrefs.tr("🌙 Modo Oscuro", "🌙 Dark Mode"), color = Palette.Text) }, onClick = { AppPrefs.setDark(appCtx, !AppPrefs.dark); topMenuOpen = false })
-                        DropdownMenuItem(text = { Text(if (AppPrefs.lang == "es") "🌐 Idioma: Español → English" else "🌐 Language: English → Español", color = Palette.Text) }, onClick = { AppPrefs.setLang(appCtx, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false })
-                    }
-                }
-            }
-        }"""
-            ss = ss.replace(old_h.group(0), new_h).replace('Text("BUSCAR", style = mono(12.sp))', 'Text(AppPrefs.tr("BUSCAR", "SEARCH"), style = mono(12.sp))')
-            ss = ss.replace('listOf("Canciones", "Playlists", "Carpetas")', 'listOf(AppPrefs.tr("Canciones", "Songs"), AppPrefs.tr("Playlists", "Playlists"), AppPrefs.tr("Carpetas", "Folders"))')
-        open("Screens.kt", "w").write(ss)
-
     ss = open("Screens.kt").read()
     if "songListState" not in ss:
         if "import androidx.compose.runtime.LaunchedEffect" not in ss:
             ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
         if "import androidx.compose.foundation.lazy.rememberLazyListState" not in ss:
             ss = ss.replace("import androidx.compose.foundation.lazy.itemsIndexed", "import androidx.compose.foundation.lazy.itemsIndexed\nimport androidx.compose.foundation.lazy.rememberLazyListState")
+        
         ss = ss.replace(
             """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {""",
             """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
     val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
+    val activeSongId = c.current?.id
+    LaunchedEffect(activeSongId) {
+        if (activeSongId != null) {
+            val idx = list.indexOfFirst { it.id == activeSongId }
+            if (idx >= 0) songListState.scrollToItem((idx - 2).coerceAtLeast(0))
+        }
+    }
     LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt
+# 7. PlayerScreen.kt - Restaurar al original (Quitar gestos de deslizar que rompen el swipe)
 if os.path.exists("PlayerScreen.kt"):
+    ps = open("PlayerScreen.kt").read()
+    # Asegurarnos de que no queden restos de dragDown o pointerInput en el header
+    ps = re.sub(r"var dragDown by remember \{ mutableFloatStateOf\(0f\) \}\n", "", ps)
+    ps = re.sub(r"import androidx\.compose\.foundation\.gestures\.detectVerticalDragGestures\n", "", ps)
+    ps = re.sub(r"import androidx\.compose\.ui\.input\.pointer\.pointerInput\n", "", ps)
+    ps = ps.replace(".pointerInput(Unit) {\n                    detectVerticalDragGestures(\n                        onDragEnd = {\n                            if (dragDown > 100f) onClose()\n                            dragDown = 0f\n                        },\n                        onDragCancel = { dragDown = 0f },\n                        onVerticalDrag = { change, dragAmount ->\n                            if (dragAmount > 0f) dragDown += dragAmount\n                        }\n                    )\n                },", "")
+    open("PlayerScreen.kt", "w").write(ps)
+
+    # Aplicar cambios de idioma y shuffle/repeat
     ps = open("PlayerScreen.kt").read()
     if 'Chip("Azar"' in ps:
         ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
@@ -196,48 +187,6 @@ if os.path.exists("PlayerScreen.kt"):
         open("PlayerScreen.kt", "w").write(ps)
 
     ps = open("PlayerScreen.kt").read()
-    if "dragDown" not in ps and "detectVerticalDragGestures" not in ps:
-        ps = ps.replace(
-            "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
-            "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var dragDown by remember { mutableFloatStateOf(0f) }"
-        )
-        ps = ps.replace(
-            "import androidx.compose.foundation.layout.WindowInsets",
-            "import androidx.compose.foundation.layout.WindowInsets\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
-        )
-        old_header = """Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)"""
-        new_header = """Row(
-        Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 20.dp, vertical = 10.dp)
-            .pointerInput(Unit) {
-                detectVerticalDragGestures(
-                    onDragEnd = {
-                        if (dragDown > 100f) onClose()
-                        dragDown = 0f
-                    },
-                    onDragCancel = { dragDown = 0f },
-                    onVerticalDrag = { change, dragAmount ->
-                        if (dragAmount > 0f) dragDown += dragAmount
-                    }
-                )
-            },
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)"""
-        if old_header in ps:
-            ps = ps.replace(old_header, new_header)
-        open("PlayerScreen.kt", "w").write(ps)
-
-    ps = open("PlayerScreen.kt").read()
     ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
     ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
     ps = ps.replace('val names = listOf("Cola", "Letra", "EQ", "Temporizador")', 'val names = listOf(AppPrefs.tr("Cola", "Queue"), AppPrefs.tr("Letra", "Lyrics"), "EQ", AppPrefs.tr("Temporizador", "Sleep Timer"))')
@@ -245,7 +194,7 @@ if os.path.exists("PlayerScreen.kt"):
     ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
     open("PlayerScreen.kt", "w").write(ps)
 
-# 8. Panels.kt
+# 8. Panels.kt (Traducciones y letras inteligentes)
 if os.path.exists("Panels.kt"):
     pans = open("Panels.kt").read()
     pans = pans.replace('Chip("Vaciar")', 'Chip(AppPrefs.tr("Vaciar", "Clear"))')
@@ -275,7 +224,7 @@ if os.path.exists("Panels.kt"):
         )
     open("Panels.kt", "w").write(pans)
 
-# 9. Media.kt
+# 9. Media.kt (Descarga de carátulas)
 if os.path.exists("Media.kt"):
     media = open("Media.kt").read()
     
