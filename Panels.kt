@@ -35,6 +35,7 @@ import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -44,7 +45,14 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -120,8 +128,34 @@ private fun QueueButton(text: String, onClick: () -> Unit) {
 }
 
 // ---------------------------------------------------------------
-// Letras locales
+// Letras locales + búsqueda con caché sin conexión
 // ---------------------------------------------------------------
+private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {
+    try {
+        val title = URLEncoder.encode(song.title.trim(), "UTF-8")
+        val artist = URLEncoder.encode(song.artist.trim(), "UTF-8")
+        val url = URL("https://lrclib.net/api/get?track_name=$title&artist_name=$artist")
+        val conn = (url.openConnection() as HttpURLConnection).apply {
+            requestMethod = "GET"
+            connectTimeout = 6000
+            readTimeout = 6000
+            setRequestProperty("User-Agent", "TIVIC-Android/1.0")
+        }
+        if (conn.responseCode != 200) return@withContext null
+        val body = conn.inputStream.bufferedReader().use { it.readText() }
+        val json = JSONObject(body)
+        val synced = json.optString("syncedLyrics", "").trim()
+        val plain = json.optString("plainLyrics", "").trim()
+        when {
+            synced.isNotEmpty() -> synced
+            plain.isNotEmpty() -> plain
+            else -> null
+        }
+    } catch (_: Exception) {
+        null
+    }
+}
+
 @Composable
 fun LyricsPanel(c: PlayerController, song: Song?) {
     if (song == null) {
@@ -136,10 +170,37 @@ fun LyricsPanel(c: PlayerController, song: Song?) {
 @Composable
 private fun LyricsBody(c: PlayerController, song: Song) {
     val ctx = LocalContext.current
+    val scope = rememberCoroutineScope()
     var version by remember { mutableIntStateOf(0) }
     var editing by remember { mutableStateOf(false) }
+    var searching by remember { mutableStateOf(false) }
+    var statusMsg by remember { mutableStateOf<String?>(null) }
     val text = remember(song.id, version) { Lyrics.load(ctx, song.id) }
     val lines = remember(text) { if (text != null) Lyrics.parse(text) else emptyList() }
+
+    fun triggerFetch() {
+        if (searching) return
+        searching = true
+        statusMsg = null
+        scope.launch {
+            val found = fetchLyricsOnline(song)
+            if (!found.isNullOrBlank()) {
+                Lyrics.save(ctx, song.id, found)
+                version++
+                statusMsg = "Guardada sin conexión"
+            } else {
+                statusMsg = "Sin letra en línea (sin red o no encontrada)"
+            }
+            searching = false
+        }
+    }
+
+    LaunchedEffect(song.id, text) {
+        statusMsg = null
+        if (text == null) {
+            triggerFetch()
+        }
+    }
 
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         if (uri != null && Lyrics.importFrom(ctx, song.id, uri)) version++
@@ -149,10 +210,12 @@ private fun LyricsBody(c: PlayerController, song: Song) {
         Row(
             Modifier
                 .fillMaxWidth()
+                .horizontalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp, vertical = 6.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
+            Chip(if (searching) "Buscando…" else "Buscar") { triggerFetch() }
             Chip("Importar") { picker.launch(arrayOf("*/*")) }
             Chip(if (text == null) "Escribir" else "Editar") { editing = true }
             if (text != null) {
@@ -163,11 +226,25 @@ private fun LyricsBody(c: PlayerController, song: Song) {
             }
         }
 
+        if (statusMsg != null) {
+            Text(
+                statusMsg!!,
+                style = mono(10.sp, Palette.Muted),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
+        }
+
         Box(Modifier.weight(1f).fillMaxWidth()) {
             if (text == null) {
                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                     Text(
-                        "No hay letra guardada para esta canción. Importa un archivo .lrc o .txt, o escríbela aquí. Con un .lrc las líneas avanzan solas.",
+                        if (searching) {
+                            "Buscando letra para \"${song.title}\"…"
+                        } else {
+                            "No hay letra guardada para esta canción. Toca Buscar, importa un archivo .lrc o .txt, o escríbela aquí. Con un .lrc las líneas avanzan solas."
+                        },
                         style = thin(15.sp, Palette.Muted),
                         textAlign = TextAlign.Center,
                     )
