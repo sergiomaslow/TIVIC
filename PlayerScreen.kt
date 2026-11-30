@@ -48,7 +48,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             .fillMaxSize()
             .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(bottom = 16.dp)
+            .padding(bottom = 14.dp)
     ) {
         Row(
             Modifier
@@ -73,11 +73,13 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             )
         }
 
+        // Aire superior moderado para centrar sin aplastar
+        Spacer(Modifier.weight(0.35f))
+
         Box(
             Modifier
-                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 12.dp),
+                .padding(horizontal = 24.dp, vertical = 8.dp),
             contentAlignment = Alignment.Center
         ) {
             when (panel) {
@@ -88,7 +90,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 else -> {
                     Box(
                         Modifier
-                            .fillMaxWidth(0.75f)
+                            .fillMaxWidth(0.76f)
                             .aspectRatio(1f)
                             .shadow(
                                 elevation = 18.dp,
@@ -118,13 +120,15 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             }
         }
 
+        // Un poco más de aire debajo de la carátula que arriba para subir los controles sutilmente
+        Spacer(Modifier.weight(0.55f))
+
         Column(
             Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 28.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(8.dp))
             Text(
                 s?.title ?: "Nada en reproducción",
                 style = TextStyle(color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold),
@@ -141,7 +145,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 textAlign = TextAlign.Center
             )
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             val total = if (c.duration > 0) c.duration.toFloat() else 1f
             val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
             Slider(
@@ -190,7 +194,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 )
             }
 
-            Spacer(Modifier.height(18.dp))
+            Spacer(Modifier.height(20.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -256,7 +260,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 }
             }
 
-            Spacer(Modifier.height(22.dp))
+            Spacer(Modifier.height(24.dp))
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly
