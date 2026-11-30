@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. RESTAURAR MainActivity BÁSICO (Sin Box, sin animaciones raras)
+          # 5. MainActivity (Restaurado al `when` estable)
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
               if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
@@ -163,7 +163,7 @@ jobs:
                   ma = ma.replace(old_block, new_block)
                   open("MainActivity.kt", "w").write(ma)
 
-          # 6. Ajustes de Pantallas (Screens.kt) - LA CLAVE: rememberSaveable en HomeScreen
+          # 6. Ajustes de Pantallas (Screens.kt) - Sin saltos y sin recargas
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "topMenuOpen" not in ss:
@@ -192,7 +192,6 @@ jobs:
                   open("Screens.kt", "w").write(ss)
 
               ss = open("Screens.kt").read()
-              # Asegurarnos de que la lista usa rememberSaveable y NO salta al inicio
               if "songListState" not in ss:
                   if "import androidx.compose.runtime.LaunchedEffect" not in ss:
                       ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
@@ -202,15 +201,17 @@ jobs:
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
               LazyColumn(Modifier.fillMaxSize()) {""",
                       """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
+              // rememberSaveable mantiene la posición del scroll
               val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }
               LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 7. RESTAURAR PlayerScreen (Quitar el "detectVerticalDragGestures" que rompía el swipe)
+          # 7. PlayerScreen.kt - Slide Inteligente (Solo desde el encabezado)
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
+                  # (Mantenemos los ajustes visuales de shuffle/repeat)
                   ps = ps.replace("import androidx.compose.foundation.background", "import androidx.compose.foundation.Canvas\nimport androidx.compose.foundation.background\nimport androidx.compose.foundation.border\nimport androidx.compose.foundation.layout.size\nimport androidx.compose.foundation.shape.CircleShape\nimport androidx.compose.ui.draw.clip\nimport androidx.compose.ui.geometry.Offset\nimport androidx.compose.ui.graphics.Path\nimport androidx.compose.ui.graphics.StrokeCap\nimport androidx.compose.ui.graphics.StrokeJoin\nimport androidx.compose.ui.graphics.drawscope.Stroke")
                   ps = ps.replace('Chip("Azar", active = c.shuffle) { c.toggleShuffle() }', """Box(Modifier.size(40.dp).clip(CircleShape).border(1.dp, if (c.shuffle) Palette.Accent else Palette.Line, CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
                               val tint = if (c.shuffle) Palette.Accent else Palette.Muted
@@ -236,17 +237,52 @@ jobs:
                           }""", ps, flags=re.S)
                   open("PlayerScreen.kt", "w").write(ps)
 
-          # Limpiar cualquier rastro de gestos verticales
-          if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
-              ps = re.sub(r"import androidx\.compose\.foundation\.gestures\.detectVerticalDragGestures.*?\n", "", ps)
-              ps = re.sub(r"import androidx\.compose\.ui\.graphics\.graphicsLayer.*?\n", "", ps)
-              ps = re.sub(r"import androidx\.compose\.animation\.core\.Animatable.*?\n", "", ps)
-              ps = re.sub(r"import androidx\.compose\.animation\.core\.tween.*?\n", "", ps)
-              ps = ps.replace("val offsetY = remember { Animatable(0f) }\n    val scope = rememberCoroutineScope()\n", "")
-              ps = re.sub(r"\.offset \{ androidx\.compose\.ui\.unit\.IntOffset\(0, offsetY\.value\.roundToInt\(\)\) \}\n", "", ps)
-              ps = re.sub(r"\.pointerInput\(Unit\) \{.*?\n            \}\n", "", ps, flags=re.S)
-              open("PlayerScreen.kt", "w").write(ps)
+              # Lógica del Slide Inteligente
+              if "dragDown" not in ps and "detectVerticalDragGestures" not in ps:
+                  ps = ps.replace(
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
+                      "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var dragDown by remember { mutableFloatStateOf(0f) }"
+                  )
+                  ps = ps.replace(
+                      "import androidx.compose.foundation.layout.WindowInsets",
+                      "import androidx.compose.foundation.layout.WindowInsets\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
+                  )
+                  # El modificador .pointerInput va SOLO en la Row del encabezado
+                  # Buscamos la Row del encabezado que tiene "‹ Biblioteca"
+                  old_header = """Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)"""
+                  new_header = """Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (dragDown > 100f) onClose()
+                            dragDown = 0f
+                        },
+                        onDragCancel = { dragDown = 0f },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (dragAmount > 0f) dragDown += dragAmount
+                        }
+                    )
+                },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)"""
+                  
+                  if old_header in ps:
+                      ps = ps.replace(old_header, new_header)
+                  
+                  open("PlayerScreen.kt", "w").write(ps)
 
           # --- FASE 1: TRADUCCIONES Y NEGRITA ---
           if os.path.exists("PlayerScreen.kt"):
