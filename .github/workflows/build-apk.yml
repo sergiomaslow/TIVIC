@@ -19,7 +19,7 @@ jobs:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Mover archivos a sus carpetas
+      - name: 3. Mover archivos
         run: |
           mkdir -p app/src/main/java/mx/carrusel/sonoro app/src/main/res/{values,drawable,xml,layout,mipmap-xxxhdpi}
           mv *.kt app/src/main/java/mx/carrusel/sonoro/ 2>/dev/null || true
@@ -34,81 +34,128 @@ jobs:
             convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           fi
 
-      - name: 4. Ejecutar script de mejoras
-        run: python3 fix_tivic.py
-
-      - name: 5. Crear settings.gradle.kts si no existe
+      - name: 4. Aplicar mejoras (Script integrado)
         run: |
-          if [ ! -f settings.gradle.kts ]; then
-            printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
-          fi
+          python3 - << 'PYEOF'
+          import glob, re, os
 
-      - name: 6. Configurar Gradle
+          os.chdir("app/src/main/java/mx/carrusel/sonoro")
+
+          for p in glob.glob("*.kt"):
+              s = open(p).read()
+              s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
+              open(p, "w").write(s)
+
+          if os.path.exists("CoverFlow.kt"):
+              s = open("CoverFlow.kt").read()
+              s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
+              s = s.replace("d * 0.78f", "d * 0.85f").replace("0.78f + (a - 1f) * 0.20f", "0.85f + (a - 1f) * 0.28f")
+              s = s.replace("(a - 3f).coerceIn(0f, 1f)", "(a - 8.5f).coerceIn(0f, 1f)").replace("0.01f", "0.15f")
+              s = s.replace("val song = items[i]", "val song = items[i]\n                androidx.compose.runtime.key(song.id) {")
+              s = s.replace("// Encabezado", "}\n\n            // Encabezado")
+              open("CoverFlow.kt", "w").write(s)
+
+          if os.path.exists("Theme.kt"):
+              ts = open("Theme.kt").read()
+              ts = ts.replace('fontWeight = FontWeight.Light,', 'fontWeight = FontWeight.Bold,')
+              ts = ts.replace('fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,', 'fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,\n    fontWeight = FontWeight.SemiBold,')
+
+              if "AppPrefs" not in ts:
+                  ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
+                  old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S)
+                  if old_p:
+                      new_p = """object AppPrefs {
+              var dark by mutableStateOf(true)
+              var lang by mutableStateOf("es")
+              fun load(ctx: Context) { val p = ctx.applicationContext.getSharedPreferences("carrusel", 0); dark = p.getBoolean("dark_theme", true); lang = p.getString("app_lang", "es") ?: "es" }
+              fun setDark(ctx: Context, v: Boolean) { dark = v; ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putBoolean("dark_theme", v).apply() }
+              fun setLang(ctx: Context, v: String) { lang = v; ctx.applicationContext.getSharedPreferences("carrusel", 0).edit().putString("app_lang", v).apply() }
+              fun tr(es: String, en: String) = if (lang == "en") en else es
+          }
+          object Palette {
+              val Bg get() = if (AppPrefs.dark) Color(0xFF06070B) else Color(0xFFF4F6FA)
+              val Surface get() = if (AppPrefs.dark) Color(0xFF0E1118) else Color(0xFFFFFFFF)
+              val Line get() = if (AppPrefs.dark) Color(0xFF1D2430) else Color(0xFFD5DCE6)
+              val Text get() = if (AppPrefs.dark) Color(0xFFECF0F6) else Color(0xFF10141D)
+              val Muted get() = if (AppPrefs.dark) Color(0xFF7A8699) else Color(0xFF5C6678)
+              val Accent get() = if (AppPrefs.dark) Color(0xFF5CF2FF) else Color(0xFF0077CC)
+              val Accent2 get() = if (AppPrefs.dark) Color(0xFF9B7BFF) else Color(0xFF6B4EFF)
+          }
+          @Composable
+          fun AppTheme(content: @Composable () -> Unit) {
+              val ctx = LocalContext.current
+              LaunchedEffect(Unit) { AppPrefs.load(ctx) }
+              val cs = if (AppPrefs.dark) darkColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
+                       else lightColorScheme(primary=Palette.Accent, onPrimary=Palette.Bg, background=Palette.Bg, onBackground=Palette.Text, surface=Palette.Surface, onSurface=Palette.Text, surfaceVariant=Palette.Surface, onSurfaceVariant=Palette.Muted, outline=Palette.Line)
+              MaterialTheme(colorScheme = cs, content = content)
+          }"""
+                  ts = ts.replace(old_p.group(0), new_p)
+                  open("Theme.kt", "w").write(ts)
+
+          if os.path.exists("MainActivity.kt"):
+              ma = open("MainActivity.kt").read()
+              if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
+                  old_block = re.search(r"if \(landscape\) \{.*?\n                \}", ma, re.S)
+                  if old_block:
+                      new_block = """when {
+                    landscape -> CoverFlowScreen(controller)
+                    showPlayer -> PlayerScreen(controller) { showPlayer = false }
+                    else -> HomeScreen(controller) { showPlayer = true }
+                }"""
+                      ma = ma.replace(old_block.group(0), new_block)
+                      open("MainActivity.kt", "w").write(ma)
+
+          if os.path.exists("Screens.kt"):
+              ss = open("Screens.kt").read()
+              if "songListState" not in ss:
+                  ss = ss.replace("private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {\n    LazyColumn(Modifier.fillMaxSize()) {", "private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {\n    val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }\n    LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {")
+                  open("Screens.kt", "w").write(ss)
+
+          if os.path.exists("PlayerScreen.kt"):
+              ps = open("PlayerScreen.kt").read()
+              if "detectVerticalDragGestures" not in ps:
+                  ps = ps.replace("fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {", "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n    var dragDown by remember { mutableFloatStateOf(0f) }")
+                  ps = ps.replace("import androidx.compose.foundation.layout.WindowInsets", "import androidx.compose.foundation.layout.WindowInsets\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput")
+                  old_header = """Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {"""
+                  new_header = """Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 10.dp)
+                .pointerInput(Unit) {
+                    detectVerticalDragGestures(
+                        onDragEnd = {
+                            if (dragDown > 100f) onClose()
+                            dragDown = 0f
+                        },
+                        onDragCancel = { dragDown = 0f },
+                        onVerticalDrag = { change, dragAmount ->
+                            if (dragAmount > 0f) dragDown += dragAmount
+                        }
+                    )
+                },
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {"""
+                  if old_header in ps:
+                      ps = ps.replace(old_header, new_header)
+                  open("PlayerScreen.kt", "w").write(ps)
+          PYEOF
+
+      - name: 5. Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
-      - name: 7. Compilar APK
+      - name: 6. Compilar APK
         run: gradle assembleDebug
 
-      - name: 8. Subir APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TIVIC-APK
-          path: app/build/outputs/apk/debug/app-debug.apkname: Compilar APK TIVIC
-
-on:
-  push:
-    branches: [ "main", "master" ]
-  workflow_dispatch:
-
-jobs:
-  build:
-    runs-on: ubuntu-latest
-
-    steps:
-      - name: 1. Descargar archivos
-        uses: actions/checkout@v4
-
-      - name: 2. Configurar Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
-      - name: 3. Mover archivos a sus carpetas
-        run: |
-          mkdir -p app/src/main/java/mx/carrusel/sonoro app/src/main/res/{values,drawable,xml,layout,mipmap-xxxhdpi}
-          mv *.kt app/src/main/java/mx/carrusel/sonoro/ 2>/dev/null || true
-          mv AndroidManifest.xml app/src/main/ 2>/dev/null || true
-          mv app-build.gradle.kts app/build.gradle.kts 2>/dev/null || true
-          mv strings.xml colors.xml themes.xml styles.xml app/src/main/res/values/ 2>/dev/null || true
-          mv automotive_app_desc.xml widget_info.xml app/src/main/res/xml/ 2>/dev/null || true
-          mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
-          mv *.xml app/src/main/res/drawable/ 2>/dev/null || true
-
-          if [ -f image_tivic.jpg ]; then
-            convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
-          fi
-
-      - name: 4. Ejecutar script de mejoras
-        run: python3 fix_tivic.py
-
-      - name: 5. Crear settings.gradle.kts si no existe
-        run: |
-          if [ ! -f settings.gradle.kts ]; then
-            printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
-          fi
-
-      - name: 6. Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: 7. Compilar APK
-        run: gradle assembleDebug
-
-      - name: 8. Subir APK
+      - name: 7. Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: TIVIC-APK
