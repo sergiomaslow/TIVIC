@@ -152,13 +152,8 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     IconShuffle(if (c.shuffle) Palette.Accent else Palette.Muted)
                 }
 
-                // Prev
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable { c.previous() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(Glyph.Prev, 20.dp, Palette.Text)
-                }
+                // Prev (Usando RoundButton de Theme.kt)
+                RoundButton(Glyph.Prev, 48.dp, onClick = { c.previous() })
                 
                 // Play/Pause
                 Box(
@@ -176,13 +171,8 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     )
                 }
                 
-                // Next
-                Box(
-                    Modifier.size(48.dp).clip(CircleShape).clickable { c.next() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(Glyph.Next, 20.dp, Palette.Text)
-                }
+                // Next (Usando RoundButton de Theme.kt)
+                RoundButton(Glyph.Next, 48.dp, onClick = { c.next() })
 
                 // Repeat
                 val repOn = c.repeat != Player.REPEAT_MODE_OFF
@@ -245,47 +235,5 @@ fun IconRepeat(one: Boolean, tint: Color) {
         drawLine(tint, Offset(w*0.2f, h*0.4f), Offset(w*0.8f, h*0.4f), st.width)
         drawLine(tint, Offset(w*0.8f, h*0.6f), Offset(w*0.2f, h*0.6f), st.width)
         if (one) drawCircle(tint, 2.dp.toPx(), Offset(w*0.5f, h*0.5f))
-    }
-}
-
-enum class Glyph { Play, Pause, Next, Prev }
-
-@Composable
-fun GlyphIcon(glyph: Glyph, size: androidx.compose.ui.unit.Dp, color: Color) {
-    Canvas(Modifier.size(size)) {
-        val w = this.size.width
-        val h = this.size.height
-        when (glyph) {
-            Glyph.Play -> {
-                val p = Path()
-                p.moveTo(w * 0.30f, h * 0.18f)
-                p.lineTo(w * 0.82f, h * 0.50f)
-                p.lineTo(w * 0.30f, h * 0.82f)
-                p.close()
-                drawPath(p, color)
-            }
-            Glyph.Pause -> {
-                drawRect(color, Offset(w * 0.26f, h * 0.18f), androidx.compose.ui.geometry.Size(w * 0.17f, h * 0.64f))
-                drawRect(color, Offset(w * 0.57f, h * 0.18f), androidx.compose.ui.geometry.Size(w * 0.17f, h * 0.64f))
-            }
-            Glyph.Next -> {
-                val p = Path()
-                p.moveTo(w * 0.20f, h * 0.22f)
-                p.lineTo(w * 0.66f, h * 0.50f)
-                p.lineTo(w * 0.20f, h * 0.78f)
-                p.close()
-                drawPath(p, color)
-                drawRect(color, Offset(w * 0.72f, h * 0.22f), androidx.compose.ui.geometry.Size(w * 0.09f, h * 0.56f))
-            }
-            Glyph.Prev -> {
-                val p = Path()
-                p.moveTo(w * 0.80f, h * 0.22f)
-                p.lineTo(w * 0.34f, h * 0.50f)
-                p.lineTo(w * 0.80f, h * 0.78f)
-                p.close()
-                drawPath(p, color)
-                drawRect(color, Offset(w * 0.19f, h * 0.22f), androidx.compose.ui.geometry.Size(w * 0.09f, h * 0.56f))
-            }
-        }
     }
 }
