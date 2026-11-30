@@ -63,7 +63,6 @@ object AppPrefs {
 }
 
 object Palette {
-    // Modo Oscuro
     val BgDark = Color(0xFF121212)
     val SurfaceDark = Color(0xFF1E1E1E)
     val LineDark = Color(0xFF333333)
@@ -71,7 +70,6 @@ object Palette {
     val MutedDark = Color(0xFFA0A0A0)
     val AccentDark = Color(0xFF4FC3F7)
 
-    // Modo Claro
     val BgLight = Color(0xFFF7F9FC)
     val SurfaceLight = Color(0xFFFFFFFF)
     val LineLight = Color(0xFFE0E0E0)
