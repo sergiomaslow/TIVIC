@@ -99,14 +99,13 @@ jobs:
           cs = open(cp).read()
           if "restoreLastSongIfNeeded" not in cs:
               cs = cs.replace(
-                  "syncQueue()",
-                  """syncQueue()
+                  "index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex\n    }",
+                  """index = if (c.mediaItemCount == 0) -1 else c.currentMediaItemIndex
                   current?.let { Store.saveLastSong(app, it.id) }
-                  restoreLastSongIfNeeded()"""
-              )
-              cs = cs.replace(
-                  "fun play(list: List<Song>, start: Int) {",
-                  """private var restoredLastSong = false
+                  restoreLastSongIfNeeded()
+              }
+
+              private var restoredLastSong = false
               private fun restoreLastSongIfNeeded() {
                   if (restoredLastSong) return
                   val c = mc ?: return
@@ -119,14 +118,7 @@ jobs:
                       c.prepare()
                       syncQueue()
                   }
-              }
-
-              fun play(list: List<Song>, start: Int) {"""
-              )
-              cs = cs.replace(
-                  "c.play()",
-                  """c.play()
-                  list.getOrNull(start.coerceIn(0, list.lastIndex))?.let { Store.saveLastSong(app, it.id) }"""
+              }"""
               )
               cs = cs.replace(
                   "songs = list\n                folders = fl\n                scanning = false",
