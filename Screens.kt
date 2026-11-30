@@ -95,10 +95,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                         .clickable { tab = i; openList = null }
                         .padding(horizontal = 14.dp, vertical = 6.dp)
                 ) {
-                    Text(
-                        name.uppercase(),
-                        style = TextStyle(color = if (tab == i) Color.White else Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    )
+                    Text(name.uppercase(), style = TextStyle(color = if (tab == i) Color.White else Palette.Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold))
                 }
             }
         }
@@ -108,10 +105,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             Column(Modifier.padding(vertical = 4.dp)) {
                 Text("Reproducido recientemente", style = TextStyle(color = Palette.Text, fontSize = 14.sp, fontWeight = FontWeight.SemiBold), modifier = Modifier.padding(horizontal = 20.dp))
                 Spacer(Modifier.height(8.dp))
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 20.dp),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp)
-                ) {
+                LazyRow(contentPadding = PaddingValues(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     items(c.songs.take(4)) { song ->
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
                             CoverArt(song, Modifier.size(80.dp), 8.dp)
@@ -133,11 +127,10 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                     }
                     if (list.isEmpty()) EmptyLibrary(c) else SongList(c, list, onMore = { menu = SongMenu(it, null) })
                 }
-                // (Aquí sigue el resto de tabs: Playlists y Carpetas)
             }
         }
 
-        // MiniPlayer Flotante
+        // MiniPlayer
         Box(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
             MiniPlayer(c, onOpenPlayer)
         }
@@ -170,14 +163,7 @@ private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Un
 fun MiniPlayer(c: PlayerController, onOpen: () -> Unit) {
     val s = c.current ?: return
     val frac = if (c.duration > 0) (c.position.toFloat() / c.duration.toFloat()).coerceIn(0f, 1f) else 0f
-    
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .background(Palette.Accent)
-            .clickable(onClick = onOpen)
-    ) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(Palette.Accent).clickable(onClick = onOpen)) {
         Box(Modifier.fillMaxWidth().height(2.dp).background(Color.White.copy(alpha = 0.3f))) {
             Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Color.White))
         }
@@ -188,19 +174,9 @@ fun MiniPlayer(c: PlayerController, onOpen: () -> Unit) {
                 Text(s.title, style = TextStyle(color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
                 Text(s.artist, style = TextStyle(color = Color.White.copy(alpha = 0.8f), fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Icon(
-                imageVector = if (c.playing) Icons.Default.Pause else Icons.Default.PlayArrow,
-                contentDescription = "Play/Pause",
-                tint = Color.White,
-                modifier = Modifier.clickable { c.toggle() }.size(32.dp)
-            )
+            Icon(imageVector = if (c.playing) Icons.Default.Pause else Icons.Default.PlayArrow, contentDescription = "Play/Pause", tint = Color.White, modifier = Modifier.clickable { c.toggle() }.size(32.dp))
             Spacer(Modifier.width(12.dp))
-            Icon(
-                imageVector = Icons.Default.SkipNext,
-                contentDescription = "Next",
-                tint = Color.White,
-                modifier = Modifier.clickable { c.next() }.size(32.dp)
-            )
+            Icon(imageVector = Icons.Default.SkipNext, contentDescription = "Next", tint = Color.White, modifier = Modifier.clickable { c.next() }.size(32.dp))
         }
     }
 }
