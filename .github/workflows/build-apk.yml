@@ -79,7 +79,65 @@ jobs:
           }"""
               ts = ts.replace(old_p, new_p)
               open(tp, "w").write(ts)
-              sp = "app/src/main/java/mx/carrusel/sonoro/Screens.kt"
+
+          # Guardar y restaurar última canción en Media.kt y Controller.kt
+          mp = "app/src/main/java/mx/carrusel/sonoro/Media.kt"
+          ms = open(mp).read()
+          if "lastSongId" not in ms:
+              ms = ms.replace(
+                  "fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) { prefs(ctx).edit().putBoolean(\"eq_on\", on).putString(\"eq_levels\", levels.joinToString(\",\")).apply() }",
+                  """fun saveEq(ctx: Context, on: Boolean, levels: List<Int>) { prefs(ctx).edit().putBoolean("eq_on", on).putString("eq_levels", levels.joinToString(",")).apply() }
+              fun saveLastSong(ctx: Context, id: Long) { prefs(ctx).edit().putLong("last_song_id", id).apply() }
+              fun lastSongId(ctx: Context): Long? {
+                  val p = prefs(ctx)
+                  return if (p.contains("last_song_id")) p.getLong("last_song_id", -1L).takeIf { it != -1L } else null
+              }"""
+              )
+              open(mp, "w").write(ms)
+
+          cp = "app/src/main/java/mx/carrusel/sonoro/Controller.kt"
+          cs = open(cp).read()
+          if "restoreLastSongIfNeeded" not in cs:
+              cs = cs.replace(
+                  "syncQueue()",
+                  """syncQueue()
+                  current?.let { Store.saveLastSong(app, it.id) }
+                  restoreLastSongIfNeeded()"""
+              )
+              cs = cs.replace(
+                  "fun play(list: List<Song>, start: Int) {",
+                  """private var restoredLastSong = false
+              private fun restoreLastSongIfNeeded() {
+                  if (restoredLastSong) return
+                  val c = mc ?: return
+                  if (c.mediaItemCount > 0 || songs.isEmpty()) return
+                  val lastId = Store.lastSongId(app) ?: return
+                  val idx = songs.indexOfFirst { it.id == lastId }
+                  if (idx >= 0) {
+                      restoredLastSong = true
+                      c.setMediaItems(songs.map { it.toMediaItem() }, idx, 0L)
+                      c.prepare()
+                      syncQueue()
+                  }
+              }
+
+              fun play(list: List<Song>, start: Int) {"""
+              )
+              cs = cs.replace(
+                  "c.play()",
+                  """c.play()
+                  list.getOrNull(start.coerceIn(0, list.lastIndex))?.let { Store.saveLastSong(app, it.id) }"""
+              )
+              cs = cs.replace(
+                  "songs = list\n                folders = fl\n                scanning = false",
+                  """songs = list
+                  folders = fl
+                  scanning = false
+                  restoreLastSongIfNeeded()"""
+              )
+              open(cp, "w").write(cs)
+
+          sp = "app/src/main/java/mx/carrusel/sonoro/Screens.kt"
           ss = open(sp).read()
           if "topMenuOpen" not in ss:
               ss = ss.replace("import androidx.compose.material3.AlertDialog", "import androidx.compose.material3.AlertDialog\nimport androidx.compose.material3.DropdownMenu\nimport androidx.compose.material3.DropdownMenuItem\nimport androidx.compose.ui.platform.LocalContext")
@@ -103,6 +161,29 @@ jobs:
                   }"""
               ss = ss.replace(old_h, new_h).replace("Text(\"BUSCAR\", style = mono(12.sp))", "Text(AppPrefs.tr(\"BUSCAR\", \"SEARCH\"), style = mono(12.sp))")
               ss = ss.replace("listOf(\"Canciones\", \"Playlists\", \"Carpetas\")", "listOf(AppPrefs.tr(\"Canciones\", \"Songs\"), AppPrefs.tr(\"Playlists\", \"Playlists\"), AppPrefs.tr(\"Carpetas\", \"Folders\"))")
+              open(sp, "w").write(ss)
+
+          # Scroll automático a la canción activa en SongList
+          ss = open(sp).read()
+          if "songListState" not in ss:
+              if "import androidx.compose.runtime.LaunchedEffect" not in ss:
+                  ss = ss.replace("import androidx.compose.runtime.getValue", "import androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.getValue")
+              if "import androidx.compose.foundation.lazy.rememberLazyListState" not in ss:
+                  ss = ss.replace("import androidx.compose.foundation.lazy.itemsIndexed", "import androidx.compose.foundation.lazy.itemsIndexed\nimport androidx.compose.foundation.lazy.rememberLazyListState")
+              ss = ss.replace(
+                  """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
+              LazyColumn(Modifier.fillMaxSize()) {""",
+                  """private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
+              val songListState = rememberLazyListState()
+              val activeSongId = c.current?.id
+              LaunchedEffect(list, activeSongId) {
+                  if (activeSongId != null) {
+                      val idx = list.indexOfFirst { it.id == activeSongId }
+                      if (idx >= 0) songListState.animateScrollToItem((idx - 2).coerceAtLeast(0))
+                  }
+              }
+              LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {"""
+              )
               open(sp, "w").write(ss)
 
           pp = "app/src/main/java/mx/carrusel/sonoro/PlayerScreen.kt"
@@ -132,6 +213,36 @@ jobs:
                               }
                           }""", ps, flags=re.S)
               open(pp, "w").write(ps)
+
+          # Deslizar hacia abajo en PlayerScreen para llamar a onClose()
+          ps = open(pp).read()
+          if "detectVerticalDragGestures" not in ps:
+              ps = ps.replace(
+                  "import androidx.compose.foundation.clickable",
+                  "import androidx.compose.foundation.clickable\nimport androidx.compose.foundation.gestures.detectVerticalDragGestures\nimport androidx.compose.ui.input.pointer.pointerInput"
+              )
+              ps = ps.replace(
+                  "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {",
+                  "fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {\n                var dragDown by remember { mutableFloatStateOf(0f) }"
+              )
+              ps = ps.replace(
+                  "Modifier\n            .fillMaxSize()",
+                  """Modifier
+                      .fillMaxSize()
+                      .pointerInput(Unit) {
+                          detectVerticalDragGestures(
+                              onDragEnd = {
+                                  if (dragDown > 140f) onClose()
+                                  dragDown = 0f
+                              },
+                              onDragCancel = { dragDown = 0f },
+                              onVerticalDrag = { _, dragAmount ->
+                                  if (dragAmount > 0f) dragDown += dragAmount
+                              }
+                          )
+                      }"""
+              )
+              open(pp, "w").write(ps)
           '
 
           if [ ! -f settings.gradle.kts ]; then
@@ -151,4 +262,3 @@ jobs:
         with:
           name: TIVIC-APK
           path: app/build/outputs/apk/debug/app-debug.apk
-          
