@@ -55,9 +55,14 @@ jobs:
               s = s.replace("// Encabezado", "}\n\n            // Encabezado")
               open("CoverFlow.kt", "w").write(s)
 
-          # 3. Ajustes de Tema (Theme.kt)
+          # 3. Ajustes de Tema (Theme.kt) - GLOBAL NEGRITA + COLORES
           if os.path.exists("Theme.kt"):
               ts = open("Theme.kt").read()
+              
+              # Forzar Negrita en las funciones de texto (thin y mono)
+              ts = ts.replace('fontWeight = FontWeight.Light,', 'fontWeight = FontWeight.Bold,')
+              ts = ts.replace('fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,', 'fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,\n    fontWeight = FontWeight.SemiBold,')
+
               if "AppPrefs" not in ts:
                   ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
                   old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S)
@@ -239,7 +244,6 @@ jobs:
                   open("PlayerScreen.kt", "w").write(ps)
 
           # --- FASE 1: TRADUCCIONES Y NEGRITA ---
-          
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
@@ -249,6 +253,7 @@ jobs:
               ps = ps.replace('(s?.artist ?: "Elige una canción").uppercase()', '(s?.artist ?: AppPrefs.tr("Elige una canción", "Choose a song")).uppercase()')
               open("PlayerScreen.kt", "w").write(ps)
 
+          # --- FASE 2: BÚSQUEDA INTELIGENTE Y PANELES ---
           if os.path.exists("Panels.kt"):
               pans = open("Panels.kt").read()
               # Traducciones Panel Cola
@@ -261,11 +266,27 @@ jobs:
               pans = pans.replace('Chip("Borrar")', 'Chip(AppPrefs.tr("Borrar", "Delete"))')
               pans = pans.replace('"Guardada sin conexión"', 'AppPrefs.tr("Guardada sin conexión", "Saved offline")')
               pans = pans.replace('"Sin letra en línea (sin red o no encontrada)"', 'AppPrefs.tr("Sin letra en línea (sin red o no encontrada)", "No lyrics online (no network or not found)")')
+              
               # Letra en Negrita (Modificamos el TextStyle de las líneas)
               pans = pans.replace(
                   'style = thin(if (i == current) 20.sp else 16.sp, if (i == current) Palette.Accent else Palette.Muted),',
                   'style = TextStyle(color = if (i == current) Palette.Accent else Palette.Muted, fontSize = if (i == current) 20.sp else 16.sp, fontWeight = androidx.compose.ui.text.font.FontWeight.Bold),'
               )
+
+              # Limpieza de texto para búsqueda inteligente de letras
+              if "private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {" in pans:
+                  pans = pans.replace(
+                      """private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {
+              try {
+                  val title = URLEncoder.encode(song.title.trim(), "UTF-8")""",
+                      """private suspend fun fetchLyricsOnline(song: Song): String? = withContext(Dispatchers.IO) {
+              try {
+                  var cleanTitle = song.title.replace(Regex("\\\\((?:feat\\\\.?|ft\\\\.?|con).*?\\\\)"), "")
+                  cleanTitle = cleanTitle.replace(Regex("\\\\[.*?\\\\]"), "")
+                  cleanTitle = cleanTitle.replace(Regex("(?i)\\\\b(feat\\\\.?|ft\\\\.?|con)\\\\b.*"), "")
+                  cleanTitle = cleanTitle.trim()
+                  val title = URLEncoder.encode(cleanTitle, "UTF-8")"""
+                  )
               open("Panels.kt", "w").write(pans)
           EOF
 
