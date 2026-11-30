@@ -43,12 +43,12 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 object AppPrefs {
-    var dark by mutableStateOf(true)
+    var dark by mutableStateOf(false) // Por defecto claro como en tu imagen
     var lang by mutableStateOf("es")
 
     fun load(ctx: Context) {
         val p = ctx.applicationContext.getSharedPreferences("carrusel", 0)
-        dark = p.getBoolean("dark_theme", true)
+        dark = p.getBoolean("dark_theme", false)
         lang = p.getString("app_lang", "es") ?: "es"
     }
     fun setDark(ctx: Context, v: Boolean) {
@@ -63,19 +63,21 @@ object AppPrefs {
 }
 
 object Palette {
+    // Colores basados en tu captura (Blanco/Crema y Azul)
+    val BgLight = Color(0xFFFDFBF7) // Blanco crema
+    val SurfaceLight = Color(0xFFFFFFFF)
+    val LineLight = Color(0xFFE0E0E0)
+    val TextLight = Color(0xFF222222) // Casi negro
+    val MutedLight = Color(0xFF888888)
+    val AccentLight = Color(0xFF0066CC) // Azul del botón
+
+    // Modo Oscuro (por si lo activas)
     val BgDark = Color(0xFF121212)
     val SurfaceDark = Color(0xFF1E1E1E)
     val LineDark = Color(0xFF333333)
     val TextDark = Color(0xFFFFFFFF)
     val MutedDark = Color(0xFFA0A0A0)
     val AccentDark = Color(0xFF4FC3F7)
-
-    val BgLight = Color(0xFFF7F9FC)
-    val SurfaceLight = Color(0xFFFFFFFF)
-    val LineLight = Color(0xFFE0E0E0)
-    val TextLight = Color(0xFF1E1E1E)
-    val MutedLight = Color(0xFF757575)
-    val AccentLight = Color(0xFF0288D1)
 
     val Bg get() = if (AppPrefs.dark) BgDark else BgLight
     val Surface get() = if (AppPrefs.dark) SurfaceDark else SurfaceLight
@@ -90,17 +92,9 @@ fun AppTheme(content: @Composable () -> Unit) {
     val ctx = LocalContext.current
     LaunchedEffect(Unit) { AppPrefs.load(ctx) }
     val cs = if (AppPrefs.dark) {
-        darkColorScheme(
-            primary = Palette.Accent, onPrimary = Color.Black, background = Palette.Bg,
-            onBackground = Palette.Text, surface = Palette.Surface, onSurface = Palette.Text,
-            surfaceVariant = Palette.Surface, onSurfaceVariant = Palette.Muted, outline = Palette.Line
-        )
+        darkColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface, onBackground = Palette.Text, onSurface = Palette.Text)
     } else {
-        lightColorScheme(
-            primary = Palette.Accent, onPrimary = Color.White, background = Palette.Bg,
-            onBackground = Palette.Text, surface = Palette.Surface, onSurface = Palette.Text,
-            surfaceVariant = Palette.Surface, onSurfaceVariant = Palette.Muted, outline = Palette.Line
-        )
+        lightColorScheme(primary = Palette.Accent, background = Palette.Bg, surface = Palette.Surface, onBackground = Palette.Text, onSurface = Palette.Text)
     }
     MaterialTheme(colorScheme = cs, content = content)
 }
@@ -132,19 +126,17 @@ fun Label(text: String, color: Color = Palette.Muted, modifier: Modifier = Modif
 
 @Composable
 fun Chip(text: String, active: Boolean = false, onClick: () -> Unit) {
-    val color = if (active) Palette.Accent else Palette.Muted
+    val color = if (active) Color.White else Palette.Muted
     Box(
         modifier = Modifier
             .clip(RoundedCornerShape(50))
+            .background(if (active) Palette.Accent else Palette.Surface)
             .border(1.dp, if (active) Palette.Accent else Palette.Line, RoundedCornerShape(50))
-            .clickable(onClick = onClick),
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text.uppercase(),
-            style = mono(10.sp, color),
-            modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-        )
+        Text(text.uppercase(), style = TextStyle(color = color, fontSize = 10.sp, fontWeight = FontWeight.Bold))
     }
 }
 
@@ -160,36 +152,13 @@ fun CoverArt(song: Song?, modifier: Modifier = Modifier, corner: Dp = 6.dp) {
     val shape = RoundedCornerShape(corner)
     val image = bmp
     if (image != null) {
-        Image(
-            bitmap = image,
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = modifier.clip(shape),
-        )
+        Image(bitmap = image, contentDescription = null, contentScale = ContentScale.Crop, modifier = modifier.clip(shape))
     } else {
-        val h = hueFor(song)
-        Box(
-            modifier = modifier
-                .clip(shape)
-                .background(
-                    Brush.linearGradient(
-                        listOf(Color.hsv(h, 0.55f, 0.50f), Color.hsv((h + 50f) % 360f, 0.70f, 0.16f))
-                    )
-                ),
-            contentAlignment = Alignment.Center,
-        ) {
-            val letter = song?.title?.trim()?.take(1)?.uppercase() ?: ""
-            Text(letter, style = thin(40.sp, Color(0xCCFFFFFF)))
+        Box(modifier = modifier.clip(shape).background(Palette.Line), contentAlignment = Alignment.Center) {
+            Text(song?.title?.take(1) ?: "?", style = thin(40.sp, Color.White))
         }
     }
 }
-
-private fun hueFor(song: Song?): Float {
-    if (song == null) return 200f
-    return ((song.album.hashCode() and 0x7fffffff) % 360).toFloat()
-}
-
-// --- FUNCIONES DE ICONOS Y BOTONES ---
 
 enum class Glyph { Play, Pause, Next, Prev }
 
@@ -201,10 +170,7 @@ fun GlyphIcon(glyph: Glyph, size: Dp, color: Color) {
         when (glyph) {
             Glyph.Play -> {
                 val p = Path()
-                p.moveTo(w * 0.30f, h * 0.18f)
-                p.lineTo(w * 0.82f, h * 0.50f)
-                p.lineTo(w * 0.30f, h * 0.82f)
-                p.close()
+                p.moveTo(w * 0.30f, h * 0.18f); p.lineTo(w * 0.82f, h * 0.50f); p.lineTo(w * 0.30f, h * 0.82f); p.close()
                 drawPath(p, color)
             }
             Glyph.Pause -> {
@@ -213,19 +179,13 @@ fun GlyphIcon(glyph: Glyph, size: Dp, color: Color) {
             }
             Glyph.Next -> {
                 val p = Path()
-                p.moveTo(w * 0.20f, h * 0.22f)
-                p.lineTo(w * 0.66f, h * 0.50f)
-                p.lineTo(w * 0.20f, h * 0.78f)
-                p.close()
+                p.moveTo(w * 0.20f, h * 0.22f); p.lineTo(w * 0.66f, h * 0.50f); p.lineTo(w * 0.20f, h * 0.78f); p.close()
                 drawPath(p, color)
                 drawRect(color, Offset(w * 0.72f, h * 0.22f), androidx.compose.ui.geometry.Size(w * 0.09f, h * 0.56f))
             }
             Glyph.Prev -> {
                 val p = Path()
-                p.moveTo(w * 0.80f, h * 0.22f)
-                p.lineTo(w * 0.34f, h * 0.50f)
-                p.lineTo(w * 0.80f, h * 0.78f)
-                p.close()
+                p.moveTo(w * 0.80f, h * 0.22f); p.lineTo(w * 0.34f, h * 0.50f); p.lineTo(w * 0.80f, h * 0.78f); p.close()
                 drawPath(p, color)
                 drawRect(color, Offset(w * 0.19f, h * 0.22f), androidx.compose.ui.geometry.Size(w * 0.09f, h * 0.56f))
             }
@@ -235,9 +195,10 @@ fun GlyphIcon(glyph: Glyph, size: Dp, color: Color) {
 
 @Composable
 fun RoundButton(glyph: Glyph, size: Dp, accent: Boolean = false, onClick: () -> Unit) {
-    val tint = if (accent) Palette.Accent else Palette.Text
+    val tint = if (accent) Color.White else Palette.Text
+    val bg = if (accent) Palette.Accent else Color.Transparent
     Box(
-        modifier = Modifier.size(size).clip(CircleShape).clickable { onClick() },
+        modifier = Modifier.size(size).clip(CircleShape).background(bg).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         GlyphIcon(glyph, size * 0.4f, tint)
