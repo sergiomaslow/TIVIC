@@ -285,9 +285,11 @@ jobs:
           if os.path.exists("Media.kt"):
               media = open("Media.kt").read()
               
-              # Asegurar los imports necesarios
+              # Asegurar los imports necesarios (sin duplicar Uri)
               if "import java.net.URL" not in media:
-                  media = media.replace("import java.io.File", "import java.io.File\nimport java.net.URL\nimport android.net.Uri")
+                  media = media.replace("import java.io.File", "import java.io.File\nimport java.net.URL")
+              if "import android.net.Uri" not in media:
+                  media = media.replace("import android.content.Context", "import android.content.Context\nimport android.net.Uri")
                   
               if "downloadArt" not in media:
                   media = media.replace(
