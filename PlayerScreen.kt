@@ -35,18 +35,14 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     val s = c.current
     var dragAmount by remember { mutableFloatStateOf(0f) }
 
-    Column(
-        Modifier.fillMaxSize().background(Palette.Bg).windowInsetsPadding(WindowInsets.safeDrawing)
-    ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+    Column(Modifier.fillMaxSize().background(Palette.Bg).windowInsetsPadding(WindowInsets.safeDrawing)) {
+        // Header
+        Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 16.dp), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
             Text(AppPrefs.tr("‹ BIBLIOTECA", "‹ LIBRARY"), style = thin(12.sp, Palette.Muted), modifier = Modifier.clickable { onClose() })
             Text(AppPrefs.tr("REPRODUCIENDO", "NOW PLAYING"), style = mono(10.sp, Palette.Text))
         }
 
+        // Cover
         Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
             when (panel) {
                 1 -> QueuePanel(c)
@@ -58,10 +54,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                         Modifier.fillMaxWidth(0.85f).aspectRatio(1f).clip(RoundedCornerShape(16.dp))
                             .pointerInput(Unit) {
                                 detectHorizontalDragGestures(
-                                    onDragEnd = {
-                                        if (dragAmount > 150f) c.previous() else if (dragAmount < -150f) c.next()
-                                        dragAmount = 0f
-                                    },
+                                    onDragEnd = { if (dragAmount > 150f) c.previous() else if (dragAmount < -150f) c.next(); dragAmount = 0f },
                                     onHorizontalDrag = { change, drag -> change.consume(); dragAmount += drag }
                                 )
                             },
@@ -71,6 +64,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             }
         }
 
+        // Controls
         Column(Modifier.fillMaxWidth().padding(horizontal = 24.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Spacer(Modifier.height(24.dp))
             Text(s?.title ?: "Nada en reproducción", style = thin(22.sp, Palette.Text), maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center)
@@ -80,8 +74,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             val total = if (c.duration > 0) c.duration.toFloat() else 1f
             val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
             Slider(
-                value = shown,
-                onValueChange = { seeking = true; seekValue = it },
+                value = shown, onValueChange = { seeking = true; seekValue = it },
                 onValueChangeFinished = { c.seek((seekValue * total).toLong()); seeking = false },
                 colors = SliderDefaults.colors(thumbColor = Palette.Accent, activeTrackColor = Palette.Accent, inactiveTrackColor = Palette.Line),
             )
@@ -98,8 +91,9 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable { c.previous() }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.Prev, 20.dp, Palette.Text)
                 }
+                // Big Play Button
                 Box(Modifier.size(64.dp).clip(CircleShape).background(Palette.Accent).clickable { c.toggle() }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(glyph = if (c.playing) Glyph.Pause else Glyph.Play, size = 28.dp, color = Palette.Bg)
+                    GlyphIcon(glyph = if (c.playing) Glyph.Pause else Glyph.Play, size = 28.dp, color = Color.White)
                 }
                 Box(Modifier.size(48.dp).clip(CircleShape).clickable { c.next() }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.Next, 20.dp, Palette.Text)
@@ -111,8 +105,9 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             }
 
             Spacer(Modifier.height(24.dp))
+            // Bottom Tabs
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-                val names = listOf(AppPrefs.tr("COLA", "QUEUE"), AppPrefs.tr("LETRA", "LYRICS"), "EQ", AppPrefs.tr("TEMPORIZADOR", "SLEEP"))
+                val names = listOf("COLA", "LETRA", "EQ", "TEMPORIZADOR")
                 names.forEachIndexed { i, name ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(Modifier.size(20.dp).background(if (panel == i + 1) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape))
