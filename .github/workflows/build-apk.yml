@@ -36,16 +36,13 @@ jobs:
 
       - name: 4. Aplicar mejoras (Script integrado)
         run: |
-          python3 - << 'PYEOF'
+          cat << 'EOF' > fix.py
           import glob, re, os
-
           os.chdir("app/src/main/java/mx/carrusel/sonoro")
-
           for p in glob.glob("*.kt"):
               s = open(p).read()
               s = re.sub(r"carrusel sonoro", "TIVIC", s, flags=re.I)
               open(p, "w").write(s)
-
           if os.path.exists("CoverFlow.kt"):
               s = open("CoverFlow.kt").read()
               s = s.replace("floor(p).toInt() - 4", "floor(p).toInt() - 10").replace("ceil(p).toInt() + 4", "ceil(p).toInt() + 10")
@@ -54,12 +51,10 @@ jobs:
               s = s.replace("val song = items[i]", "val song = items[i]\n                androidx.compose.runtime.key(song.id) {")
               s = s.replace("// Encabezado", "}\n\n            // Encabezado")
               open("CoverFlow.kt", "w").write(s)
-
           if os.path.exists("Theme.kt"):
               ts = open("Theme.kt").read()
               ts = ts.replace('fontWeight = FontWeight.Light,', 'fontWeight = FontWeight.Bold,')
               ts = ts.replace('fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,', 'fun mono(size: TextUnit = 10.sp, color: Color = Palette.Muted) = TextStyle(\n    fontFamily = FontFamily.Monospace,\n    fontWeight = FontWeight.SemiBold,')
-
               if "AppPrefs" not in ts:
                   ts = ts.replace("import androidx.compose.material3.darkColorScheme", "import android.content.Context\nimport androidx.compose.material3.darkColorScheme\nimport androidx.compose.material3.lightColorScheme\nimport androidx.compose.runtime.LaunchedEffect\nimport androidx.compose.runtime.mutableStateOf\nimport androidx.compose.runtime.setValue")
                   old_p = re.search(r"object Palette \{.*?\n\}\n\n@Composable\nfun AppTheme.*?\n\}", ts, re.S)
@@ -91,7 +86,6 @@ jobs:
           }"""
                   ts = ts.replace(old_p.group(0), new_p)
                   open("Theme.kt", "w").write(ts)
-
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
               if "Box(androidx.compose.ui.Modifier.fillMaxSize())" in ma:
@@ -104,13 +98,11 @@ jobs:
                 }"""
                       ma = ma.replace(old_block.group(0), new_block)
                       open("MainActivity.kt", "w").write(ma)
-
           if os.path.exists("Screens.kt"):
               ss = open("Screens.kt").read()
               if "songListState" not in ss:
                   ss = ss.replace("private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {\n    LazyColumn(Modifier.fillMaxSize()) {", "private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {\n    val songListState = androidx.compose.runtime.saveable.rememberSaveable(saver = androidx.compose.foundation.lazy.LazyListState.Saver) { androidx.compose.foundation.lazy.LazyListState() }\n    LazyColumn(state = songListState, modifier = Modifier.fillMaxSize()) {")
                   open("Screens.kt", "w").write(ss)
-
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if "detectVerticalDragGestures" not in ps:
@@ -145,7 +137,11 @@ jobs:
                   if old_header in ps:
                       ps = ps.replace(old_header, new_header)
                   open("PlayerScreen.kt", "w").write(ps)
-          PYEOF
+          EOF
+          python3 fix.py
+          if [ ! -f settings.gradle.kts ]; then
+            printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
+          fi
 
       - name: 5. Configurar Gradle
         uses: gradle/actions/setup-gradle@v4
