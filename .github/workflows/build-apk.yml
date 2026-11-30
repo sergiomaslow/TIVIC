@@ -133,7 +133,7 @@ jobs:
                   )
                   open("Controller.kt", "w").write(cs)
 
-          # 5. Modificar MainActivity para superponer pantallas
+          # 5. Modificar MainActivity para superponer pantallas y mantener estado
           if os.path.exists("MainActivity.kt"):
               ma = open("MainActivity.kt").read()
               if "showPlayer -> PlayerScreen" in ma:
@@ -146,7 +146,10 @@ jobs:
                     CoverFlowScreen(controller)
                 } else {
                     androidx.compose.foundation.layout.Box(androidx.compose.ui.Modifier.fillMaxSize()) {
+                        // La lista siempre se mantiene viva
                         HomeScreen(controller) { showPlayer = true }
+                        
+                        // El reproductor se superpone con animación
                         androidx.compose.animation.AnimatedVisibility(
                             visible = showPlayer,
                             enter = androidx.compose.animation.slideInVertically(initialOffsetY = { it }),
@@ -204,7 +207,7 @@ jobs:
                   )
                   open("Screens.kt", "w").write(ss)
 
-          # 7. Ajustes del Reproductor (PlayerScreen.kt) - QUITAR LÓGICA DE OFFSET MANUAL
+          # 7. Ajustes del Reproductor (PlayerScreen.kt) - QUITAR GESTOS MANUALES
           if os.path.exists("PlayerScreen.kt"):
               ps = open("PlayerScreen.kt").read()
               if 'Chip("Azar"' in ps:
