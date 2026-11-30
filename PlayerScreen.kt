@@ -144,42 +144,20 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 horizontalArrangement = Arrangement.SpaceEvenly,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                // Shuffle
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable { c.toggleShuffle() },
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable { c.toggleShuffle() }, contentAlignment = Alignment.Center) {
                     IconShuffle(if (c.shuffle) Palette.Accent else Palette.Muted)
                 }
-
-                // Prev (Usando RoundButton de Theme.kt)
-                RoundButton(Glyph.Prev, 48.dp, onClick = { c.previous() })
-                
-                // Play/Pause
-                Box(
-                    Modifier
-                        .size(64.dp)
-                        .clip(CircleShape)
-                        .background(Palette.Accent)
-                        .clickable { c.toggle() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    GlyphIcon(
-                        glyph = if (c.playing) Glyph.Pause else Glyph.Play,
-                        size = 28.dp,
-                        color = Palette.Bg
-                    )
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable { c.previous() }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.Prev, 20.dp, Palette.Text)
                 }
-                
-                // Next (Usando RoundButton de Theme.kt)
-                RoundButton(Glyph.Next, 48.dp, onClick = { c.next() })
-
-                // Repeat
+                Box(Modifier.size(64.dp).clip(CircleShape).background(Palette.Accent).clickable { c.toggle() }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(glyph = if (c.playing) Glyph.Pause else Glyph.Play, size = 28.dp, color = Palette.Bg)
+                }
+                Box(Modifier.size(48.dp).clip(CircleShape).clickable { c.next() }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.Next, 20.dp, Palette.Text)
+                }
                 val repOn = c.repeat != Player.REPEAT_MODE_OFF
-                Box(
-                    Modifier.size(40.dp).clip(CircleShape).clickable { c.cycleRepeat() },
-                    contentAlignment = Alignment.Center
-                ) {
+                Box(Modifier.size(40.dp).clip(CircleShape).clickable { c.cycleRepeat() }, contentAlignment = Alignment.Center) {
                     IconRepeat(repOn && c.repeat == Player.REPEAT_MODE_ONE, if (repOn) Palette.Accent else Palette.Muted)
                 }
             }
@@ -198,17 +176,9 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 )
                 names.forEachIndexed { i, name ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        Box(
-                            Modifier
-                                .size(20.dp)
-                                .background(if (panel == i + 1) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape)
-                        )
+                        Box(Modifier.size(20.dp).background(if (panel == i + 1) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent, CircleShape))
                         Spacer(Modifier.height(4.dp))
-                        Text(
-                            name,
-                            style = mono(9.sp, if (panel == i + 1) Palette.Accent else Palette.Muted),
-                            modifier = Modifier.clickable { panel = if (panel == i + 1) 0 else i + 1 }
-                        )
+                        Text(name, style = mono(9.sp, if (panel == i + 1) Palette.Accent else Palette.Muted), modifier = Modifier.clickable { panel = if (panel == i + 1) 0 else i + 1 })
                     }
                 }
             }
