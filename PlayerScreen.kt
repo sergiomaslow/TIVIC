@@ -70,7 +70,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 else -> {
                     Box(
                         Modifier
-                            .fillMaxWidth(0.85f) // Un poco más grande
+                            .fillMaxWidth(0.85f)
                             .aspectRatio(1f)
                             .clip(RoundedCornerShape(16.dp))
                             .pointerInput(Unit) {
@@ -103,7 +103,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
         ) {
             Spacer(Modifier.height(24.dp))
             
-            // Título y Artista
             Text(
                 s?.title ?: "Nada en reproducción",
                 style = thin(22.sp, Palette.Text),
@@ -120,7 +119,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
 
-            // Barra de Progreso
             val total = if (c.duration > 0) c.duration.toFloat() else 1f
             val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
             
@@ -141,7 +139,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 
             Spacer(Modifier.height(16.dp))
 
-            // Botones de Control
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -152,9 +149,10 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     IconShuffle()
                 }
 
-                RoundButton(Glyph.Prev, 48.dp) { c.previous() }
+                // CORRECCIÓN: Llamada explícita con onClick
+                RoundButton(Glyph.Prev, 48.dp, accent = false, onClick = { c.previous() })
                 
-                // Botón Play/Pause central (Azul, Redondo) - CORREGIDO
+                // Botón Play/Pause central
                 Box(
                     Modifier
                         .size(64.dp)
@@ -163,7 +161,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                         .clickable { c.toggle() },
                     contentAlignment = Alignment.Center
                 ) {
-                    // Al estar dentro de un Box, GlyphIcon se puede llamar aquí
                     GlyphIcon(
                         glyph = if (c.playing) Glyph.Pause else Glyph.Play,
                         size = 28.dp,
@@ -171,7 +168,8 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     )
                 }
                 
-                RoundButton(Glyph.Next, 48.dp) { c.next() }
+                // CORRECCIÓN: Llamada explícita con onClick
+                RoundButton(Glyph.Next, 48.dp, accent = false, onClick = { c.next() })
 
                 // Repeat
                 val repOn = c.repeat != Player.REPEAT_MODE_OFF
@@ -182,7 +180,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 
             Spacer(Modifier.height(24.dp))
             
-            // Pestañas inferiores (Cola, Letra, EQ, Temporizador)
             Row(
                 Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceEvenly,
@@ -293,7 +290,7 @@ fun GlyphIcon(glyph: Glyph, size: androidx.compose.ui.unit.Dp, color: Color) {
 fun RoundButton(glyph: Glyph, size: androidx.compose.ui.unit.Dp, accent: Boolean = false, onClick: () -> Unit) {
     val tint = if (accent) Palette.Accent else Palette.Text
     Box(
-        modifier = Modifier.size(size).clip(CircleShape).clickable(onClick = onClick),
+        modifier = Modifier.size(size).clip(CircleShape).clickable { onClick() },
         contentAlignment = Alignment.Center,
     ) {
         GlyphIcon(glyph, size * 0.4f, tint)
