@@ -48,7 +48,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             .fillMaxSize()
             .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
-            .padding(bottom = 14.dp)
+            .padding(bottom = 12.dp)
     ) {
         Row(
             Modifier
@@ -73,62 +73,58 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             )
         }
 
-        // Aire superior moderado para centrar sin aplastar
-        Spacer(Modifier.weight(0.35f))
-
-        Box(
+        Column(
             Modifier
+                .weight(1f)
                 .fillMaxWidth()
-                .padding(horizontal = 24.dp, vertical = 8.dp),
-            contentAlignment = Alignment.Center
+                .padding(horizontal = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
         ) {
-            when (panel) {
-                1 -> QueuePanel(c)
-                2 -> LyricsPanel(c, s)
-                3 -> EqPanel()
-                4 -> SleepPanel()
-                else -> {
-                    Box(
-                        Modifier
-                            .fillMaxWidth(0.76f)
-                            .aspectRatio(1f)
-                            .shadow(
-                                elevation = 18.dp,
-                                shape = RoundedCornerShape(24.dp),
-                                ambientColor = Color.Black.copy(alpha = 0.14f),
-                                spotColor = Color.Black.copy(alpha = 0.18f)
-                            )
-                            .clip(RoundedCornerShape(24.dp))
-                            .pointerInput(Unit) {
-                                detectHorizontalDragGestures(
-                                    onDragEnd = {
-                                        if (dragAmount > 150f) c.previous()
-                                        else if (dragAmount < -150f) c.next()
-                                        dragAmount = 0f
-                                    },
-                                    onHorizontalDrag = { change, drag ->
-                                        change.consume()
-                                        dragAmount += drag
-                                    }
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 22.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                when (panel) {
+                    1 -> QueuePanel(c)
+                    2 -> LyricsPanel(c, s)
+                    3 -> EqPanel()
+                    4 -> SleepPanel()
+                    else -> {
+                        Box(
+                            Modifier
+                                .fillMaxWidth(0.75f)
+                                .aspectRatio(1f)
+                                .shadow(
+                                    elevation = 18.dp,
+                                    shape = RoundedCornerShape(24.dp),
+                                    ambientColor = Color.Black.copy(alpha = 0.14f),
+                                    spotColor = Color.Black.copy(alpha = 0.18f)
                                 )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        CoverArt(s, Modifier.fillMaxSize(), 0.dp)
+                                .clip(RoundedCornerShape(24.dp))
+                                .pointerInput(Unit) {
+                                    detectHorizontalDragGestures(
+                                        onDragEnd = {
+                                            if (dragAmount > 150f) c.previous()
+                                            else if (dragAmount < -150f) c.next()
+                                            dragAmount = 0f
+                                        },
+                                        onHorizontalDrag = { change, drag ->
+                                            change.consume()
+                                            dragAmount += drag
+                                        }
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CoverArt(s, Modifier.fillMaxSize(), 0.dp)
+                        }
                     }
                 }
             }
-        }
 
-        // Un poco más de aire debajo de la carátula que arriba para subir los controles sutilmente
-        Spacer(Modifier.weight(0.55f))
-
-        Column(
-            Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
             Text(
                 s?.title ?: "Nada en reproducción",
                 style = TextStyle(color = Palette.Text, fontSize = 21.sp, fontWeight = FontWeight.Bold),
@@ -298,7 +294,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     )
                 }
             }
-            Spacer(Modifier.height(10.dp))
         }
     }
 }
