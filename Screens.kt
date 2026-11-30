@@ -18,12 +18,18 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -32,15 +38,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
 private class SongMenu(val song: Song, val playlistIndex: Int?)
 
-/** Pantalla vertical: lista de canciones, playlists y carpetas. */
 @Composable
 fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
     var tab by remember { mutableIntStateOf(0) }
@@ -58,63 +66,101 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             .background(Palette.Bg)
             .windowInsetsPadding(WindowInsets.safeDrawing)
     ) {
-        // Encabezado
+        // Encabezado (TIVIC + Menú)
         Row(
             Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
-            verticalAlignment = Alignment.Bottom,
+                .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            Column {
-                Label("biblioteca")
-                Text("Carrusel", style = thin(34.sp))
+            Text("TIVIC", style = TextStyle(fontSize = 28.sp, fontWeight = FontWeight.Bold, color = Palette.Accent))
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Label(if (c.scanning) "buscando…" else "${c.songs.size} PISTAS", color = Palette.Muted)
+                Spacer(Modifier.width(12.dp))
+                // Menú de 3 puntos (Tema e Idioma)
+                Box {
+                    var topMenuOpen by remember { mutableStateOf(false) }
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "Menu",
+                        tint = Palette.Text,
+                        modifier = Modifier.clickable { topMenuOpen = true }
+                    )
+                    androidx.compose.material3.DropdownMenu(
+                        expanded = topMenuOpen,
+                        onDismissRequest = { topMenuOpen = false },
+                        modifier = Modifier.background(Palette.Surface)
+                    ) {
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(if (AppPrefs.dark) AppPrefs.tr("☀ Modo Claro", "☀ Light Mode") else AppPrefs.tr("🌙 Modo Oscuro", "🌙 Dark Mode"), color = Palette.Text) },
+                            onClick = { AppPrefs.setDark(androidx.compose.ui.platform.LocalContext.current, !AppPrefs.dark); topMenuOpen = false }
+                        )
+                        androidx.compose.material3.DropdownMenuItem(
+                            text = { Text(if (AppPrefs.lang == "es") "🌐 Idioma: Español → English" else "🌐 Language: English → Español", color = Palette.Text) },
+                            onClick = { AppPrefs.setLang(androidx.compose.ui.platform.LocalContext.current, if (AppPrefs.lang == "es") "en" else "es"); topMenuOpen = false }
+                        )
+                    }
+                }
             }
-            Label(if (c.scanning) "buscando…" else "${c.songs.size} pistas")
         }
 
-        // Búsqueda
-        BasicTextField(
-            value = query,
-            onValueChange = { query = it },
-            singleLine = true,
-            textStyle = TextStyle(color = Palette.Text, fontSize = 15.sp),
-            cursorBrush = SolidColor(Palette.Accent),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp, vertical = 8.dp),
-            decorationBox = { inner ->
-                Column {
-                    Box(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
-                        if (query.isEmpty()) Text("BUSCAR", style = mono(12.sp))
-                        inner()
-                    }
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Line))
-                }
-            },
-        )
-
-        // Pestañas
+        // Barra de Búsqueda
         Row(
-            Modifier.padding(horizontal = 20.dp, vertical = 6.dp),
-            horizontalArrangement = Arrangement.spacedBy(22.dp),
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 8.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Palette.Surface)
+                .padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            val names = listOf("Canciones", "Playlists", "Carpetas")
+            Icon(Icons.Default.Search, contentDescription = "Search", tint = Palette.Muted, modifier = Modifier.size(20.dp))
+            Spacer(Modifier.width(8.dp))
+            BasicTextField(
+                value = query,
+                onValueChange = { query = it },
+                singleLine = true,
+                textStyle = TextStyle(color = Palette.Text, fontSize = 15.sp),
+                cursorBrush = SolidColor(Palette.Accent),
+                modifier = Modifier.weight(1f),
+                decorationBox = { inner ->
+                    if (query.isEmpty()) Text("Buscar...", color = Palette.Muted, fontSize = 15.sp)
+                    inner()
+                },
+            )
+        }
+
+        // Pestañas (Chips tipo píldora)
+        Row(
+            Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp, vertical = 12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            val names = listOf(
+                AppPrefs.tr("Canciones", "Songs"),
+                AppPrefs.tr("Playlists", "Playlists"),
+                AppPrefs.tr("Carpetas", "Folders")
+            )
             names.forEachIndexed { i, name ->
-                Column(
-                    Modifier.clickable {
-                        tab = i
-                        openList = null
-                    },
-                    horizontalAlignment = Alignment.CenterHorizontally,
+                Box(
+                    Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(if (tab == i) Palette.Accent else Palette.Surface)
+                        .clickable {
+                            tab = i
+                            openList = null
+                        }
+                        .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
-                    Text(name.uppercase(), style = mono(11.sp, if (tab == i) Palette.Accent else Palette.Muted))
-                    Spacer(Modifier.height(4.dp))
-                    Box(
-                        Modifier
-                            .width(20.dp)
-                            .height(2.dp)
-                            .background(if (tab == i) Palette.Accent else Color0)
+                    Text(
+                        name.uppercase(),
+                        style = TextStyle(
+                            color = if (tab == i) Color.White else Palette.Muted,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold
+                        )
                     )
                 }
             }
@@ -148,7 +194,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                                 Modifier.padding(horizontal = 20.dp, vertical = 8.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                             ) {
-                                Chip("Nueva playlist") {
+                                Chip(AppPrefs.tr("Nueva playlist", "New playlist")) {
                                     newList = null
                                     newListOpen = true
                                 }
@@ -156,7 +202,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                             if (c.playlists.isEmpty()) {
                                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
                                     Text(
-                                        "Aún no tienes playlists. Crea una y agrégale canciones desde el botón ⋯ de cada una.",
+                                        AppPrefs.tr("Aún no tienes playlists. Crea una y agrégale canciones desde el botón ⋯ de cada una.", "No playlists yet. Create one and add songs from the ⋯ button."),
                                         style = thin(15.sp, Palette.Muted),
                                     )
                                 }
@@ -187,9 +233,9 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
-                                Chip("‹ Volver") { openList = null }
-                                Chip("Reproducir") { c.play(songs, 0) }
-                                Chip("Borrar") {
+                                Chip(AppPrefs.tr("‹ Volver", "‹ Back")) { openList = null }
+                                Chip(AppPrefs.tr("Reproducir", "Play")) { c.play(songs, 0) }
+                                Chip(AppPrefs.tr("Borrar", "Delete")) {
                                     c.deletePlaylist(index!!)
                                     openList = null
                                 }
@@ -201,7 +247,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                             )
                             if (songs.isEmpty()) {
                                 Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
-                                    Text("Esta playlist está vacía.", style = thin(15.sp, Palette.Muted))
+                                    Text(AppPrefs.tr("Esta playlist está vacía.", "This playlist is empty."), style = thin(15.sp, Palette.Muted))
                                 }
                             } else {
                                 SongList(c, songs, onMore = { menu = SongMenu(it, index) })
@@ -219,8 +265,8 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            Label("Carpetas con música")
-                            Chip("Buscar de nuevo") { c.reload() }
+                            Label(AppPrefs.tr("Carpetas con música", "Music folders"))
+                            Chip(AppPrefs.tr("Buscar de nuevo", "Scan again")) { c.reload() }
                         }
                         LazyColumn(Modifier.fillMaxSize()) {
                             itemsIndexed(c.folders) { _, f ->
@@ -232,7 +278,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                                 ) {
                                     Column(Modifier.weight(1f)) {
                                         Text(f.first, style = TextStyle(color = Palette.Text, fontSize = 14.sp), maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                        Label("${f.second} canciones")
+                                        Label("${f.second} ${AppPrefs.tr("canciones", "songs")}")
                                     }
                                     Switch(
                                         checked = c.isFolderIncluded(f.first),
@@ -259,24 +305,24 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
             title = { Text(m.song.title, style = thin(18.sp), maxLines = 2, overflow = TextOverflow.Ellipsis) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    MenuOption("Reproducir a continuación") {
+                    MenuOption(AppPrefs.tr("Reproducir a continuación", "Play next")) {
                         c.playNext(m.song)
                         menu = null
                     }
-                    MenuOption("Agregar a la cola") {
+                    MenuOption(AppPrefs.tr("Agregar a la cola", "Add to queue")) {
                         c.enqueue(m.song)
                         menu = null
                     }
-                    MenuOption("Agregar a una playlist") {
+                    MenuOption(AppPrefs.tr("Agregar a una playlist", "Add to playlist")) {
                         addTo = m.song
                         menu = null
                     }
-                    MenuOption("Editar título, artista y álbum") {
+                    MenuOption(AppPrefs.tr("Editar título, artista y álbum", "Edit title, artist and album")) {
                         edit = m.song
                         menu = null
                     }
                     if (m.playlistIndex != null) {
-                        MenuOption("Quitar de esta playlist") {
+                        MenuOption(AppPrefs.tr("Quitar de esta playlist", "Remove from this playlist")) {
                             c.removeFromPlaylist(m.playlistIndex, m.song.id)
                             menu = null
                         }
@@ -292,7 +338,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
         AlertDialog(
             onDismissRequest = { addTo = null },
             containerColor = Palette.Surface,
-            title = { Text("Agregar a playlist", style = thin(18.sp)) },
+            title = { Text(AppPrefs.tr("Agregar a playlist", "Add to playlist"), style = thin(18.sp)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     c.playlists.forEachIndexed { i, p ->
@@ -301,7 +347,7 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
                             addTo = null
                         }
                     }
-                    MenuOption("＋ Nueva playlist") {
+                    MenuOption(AppPrefs.tr("＋ Nueva playlist", "＋ New playlist")) {
                         newList = target
                         newListOpen = true
                         addTo = null
@@ -317,13 +363,13 @@ fun HomeScreen(c: PlayerController, onOpenPlayer: () -> Unit) {
         AlertDialog(
             onDismissRequest = { newListOpen = false },
             containerColor = Palette.Surface,
-            title = { Text("Nueva playlist", style = thin(18.sp)) },
+            title = { Text(AppPrefs.tr("Nueva playlist", "New playlist"), style = thin(18.sp)) },
             text = {
                 OutlinedTextField(
                     value = name,
                     onValueChange = { name = it },
                     singleLine = true,
-                    label = { Text("Nombre") },
+                    label = { Text(AppPrefs.tr("Nombre", "Name")) },
                 )
             },
             confirmButton = {
@@ -355,7 +401,6 @@ private fun MenuOption(text: String, onClick: () -> Unit) {
     )
 }
 
-/** Cambia título, artista y álbum. Se guarda dentro de la app y no modifica el archivo de música. */
 @Composable
 fun EditMetaDialog(c: PlayerController, song: Song, onClose: () -> Unit) {
     var title by remember(song.id) { mutableStateOf(song.title) }
@@ -364,14 +409,14 @@ fun EditMetaDialog(c: PlayerController, song: Song, onClose: () -> Unit) {
     AlertDialog(
         onDismissRequest = onClose,
         containerColor = Palette.Surface,
-        title = { Text("Editar datos", style = thin(18.sp)) },
+        title = { Text(AppPrefs.tr("Editar datos", "Edit data"), style = thin(18.sp)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, label = { Text("Título") })
-                OutlinedTextField(value = artist, onValueChange = { artist = it }, singleLine = true, label = { Text("Artista") })
-                OutlinedTextField(value = album, onValueChange = { album = it }, singleLine = true, label = { Text("Álbum") })
+                OutlinedTextField(value = title, onValueChange = { title = it }, singleLine = true, label = { Text(AppPrefs.tr("Título", "Title")) })
+                OutlinedTextField(value = artist, onValueChange = { artist = it }, singleLine = true, label = { Text(AppPrefs.tr("Artista", "Artist")) })
+                OutlinedTextField(value = album, onValueChange = { album = it }, singleLine = true, label = { Text(AppPrefs.tr("Álbum", "Album")) })
                 Text(
-                    "Los cambios se guardan en la app. El archivo de música no se modifica.",
+                    AppPrefs.tr("Los cambios se guardan en la app. El archivo de música no se modifica.", "Changes are saved in the app. The music file is not modified."),
                     style = mono(10.sp),
                 )
             }
@@ -394,8 +439,6 @@ fun EditMetaDialog(c: PlayerController, song: Song, onClose: () -> Unit) {
     )
 }
 
-private val Color0 = androidx.compose.ui.graphics.Color.Transparent
-
 @Composable
 private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
     LazyColumn(Modifier.fillMaxSize()) {
@@ -405,33 +448,48 @@ private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Un
                 Modifier
                     .fillMaxWidth()
                     .clickable { c.play(list, i) }
-                    .padding(start = 20.dp, end = 4.dp, top = 8.dp, bottom = 8.dp),
+                    .padding(start = 16.dp, end = 16.dp, top = 6.dp, bottom = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                CoverArt(s, Modifier.size(46.dp), 4.dp)
-                Spacer(Modifier.width(14.dp))
-                Column(Modifier.weight(1f)) {
-                    Text(
-                        s.title,
-                        style = thin(16.sp, if (active) Palette.Accent else Palette.Text),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        "${s.artist} · ${s.album}".uppercase(),
-                        style = mono(10.sp),
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
+                // Tarjeta de la canción
+                Row(
+                    Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(if (active) Palette.Accent.copy(alpha = 0.1f) else Color.Transparent)
+                        .padding(8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    CoverArt(s, Modifier.size(50.dp), 8.dp)
+                    Spacer(Modifier.width(14.dp))
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            s.title,
+                            style = TextStyle(
+                                color = if (active) Palette.Accent else Palette.Text,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.SemiBold
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            "${s.artist} · ${s.album}",
+                            style = TextStyle(color = Palette.Muted, fontSize = 12.sp),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                    Text(formatTime(s.durationMs), style = mono(10.sp, Palette.Muted))
+                    Icon(
+                        Icons.Default.MoreVert,
+                        contentDescription = "More",
+                        tint = Palette.Muted,
+                        modifier = Modifier
+                            .clickable { onMore(s) }
+                            .padding(horizontal = 8.dp)
                     )
                 }
-                Text(formatTime(s.durationMs), style = mono(10.sp))
-                Text(
-                    "⋯",
-                    style = TextStyle(color = Palette.Muted, fontSize = 22.sp),
-                    modifier = Modifier
-                        .clickable { onMore(s) }
-                        .padding(horizontal = 14.dp, vertical = 6.dp),
-                )
             }
         }
     }
@@ -447,22 +505,34 @@ fun MiniPlayer(c: PlayerController, onOpen: () -> Unit) {
             .background(Palette.Surface)
             .clickable(onClick = onOpen)
     ) {
-        Box(Modifier.fillMaxWidth().height(2.dp).background(Palette.Line)) {
-            Box(Modifier.fillMaxWidth(frac).height(2.dp).background(Palette.Accent))
+        Box(Modifier.fillMaxWidth().height(3.dp).background(Palette.Line)) {
+            Box(Modifier.fillMaxWidth(frac).height(3.dp).background(Palette.Accent))
         }
         Row(
-            Modifier.padding(horizontal = 16.dp, vertical = 10.dp),
+            Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            CoverArt(s, Modifier.size(44.dp), 4.dp)
+            CoverArt(s, Modifier.size(48.dp), 8.dp)
             Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
-                Text(s.title, style = thin(15.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(s.artist.uppercase(), style = mono(10.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.title, style = TextStyle(color = Palette.Text, fontSize = 15.sp, fontWeight = FontWeight.Bold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(s.artist, style = TextStyle(color = Palette.Muted, fontSize = 12.sp), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            RoundButton(if (c.playing) Glyph.Pause else Glyph.Play, 42.dp, accent = true) { c.toggle() }
-            Spacer(Modifier.width(8.dp))
-            RoundButton(Glyph.Next, 36.dp) { c.next() }
+            // Botón play/pause del miniplayer
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).background(Palette.Accent).clickable { c.toggle() },
+                contentAlignment = Alignment.Center
+            ) {
+                GlyphIcon(if (c.playing) Glyph.Pause else Glyph.Play, 20.dp, Palette.Bg)
+            }
+            Spacer(Modifier.width(12.dp))
+            // Botón next
+            Box(
+                Modifier.size(40.dp).clip(CircleShape).clickable { c.next() },
+                contentAlignment = Alignment.Center
+            ) {
+                GlyphIcon(Glyph.Next, 20.dp, Palette.Text)
+            }
         }
     }
 }
