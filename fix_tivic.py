@@ -96,9 +96,14 @@ if os.path.exists("Controller.kt"):
         )
         open("Controller.kt", "w").write(cs)
 
-# 5. MainActivity - Superposición con animación para evitar recargas
+# 5. MainActivity - Superposición con animación
 if os.path.exists("MainActivity.kt"):
     ma = open("MainActivity.kt").read()
+    
+    # Agregar import de fillMaxSize si no existe
+    if "import androidx.compose.foundation.layout.fillMaxSize" not in ma:
+        ma = ma.replace("import androidx.compose.runtime.DisposableEffect", "import androidx.compose.foundation.layout.fillMaxSize\nimport androidx.compose.runtime.DisposableEffect")
+    
     old_block = re.search(r"when \{\s*landscape -> CoverFlowScreen\(controller\)\s*showPlayer -> PlayerScreen\(controller\) \{ showPlayer = false \}\s*else -> HomeScreen\(controller\) \{ showPlayer = true \}\s*\}", ma, re.S)
     if old_block:
         new_block = """if (landscape) {
@@ -119,7 +124,7 @@ if os.path.exists("MainActivity.kt"):
         ma = ma.replace(old_block.group(0), new_block)
         open("MainActivity.kt", "w").write(ma)
 
-# 6. Screens.kt - Recordar posición
+# 6. Screens.kt
 if os.path.exists("Screens.kt"):
     ss = open("Screens.kt").read()
     if "songListState" not in ss:
@@ -137,7 +142,7 @@ if os.path.exists("Screens.kt"):
         )
         open("Screens.kt", "w").write(ss)
 
-# 7. PlayerScreen.kt - Swipe Horizontal Nativo (HorizontalPager)
+# 7. PlayerScreen.kt - Swipe Horizontal Nativo
 if os.path.exists("PlayerScreen.kt"):
     ps = open("PlayerScreen.kt").read()
     if "HorizontalPager" not in ps:
@@ -162,7 +167,6 @@ if os.path.exists("PlayerScreen.kt"):
         }
     }"""
         )
-        # Reemplazar el Box de la carátula por el HorizontalPager
         old_cover = re.search(r"else -> CoverArt\(\s*s,\s*Modifier\s*\.fillMaxWidth\(0\.74f\)\s*\.aspectRatio\(1f\),\s*8\.dp,\s*\)", ps, re.S)
         if old_cover:
             new_cover = """else -> {
@@ -182,7 +186,6 @@ if os.path.exists("PlayerScreen.kt"):
             ps = ps.replace(old_cover.group(0), new_cover)
         open("PlayerScreen.kt", "w").write(ps)
 
-    # Aplicar textos de idioma
     ps = open("PlayerScreen.kt").read()
     ps = ps.replace('Chip("‹ Biblioteca", onClick = onClose)', 'Chip(AppPrefs.tr("‹ Biblioteca", "‹ Library"), onClick = onClose)')
     ps = ps.replace('Label("reproduciendo")', 'Label(AppPrefs.tr("reproduciendo", "now playing"))')
