@@ -7,6 +7,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
@@ -515,7 +516,19 @@ private fun FoldersSection(
 
 @Composable
 private fun SongList(c: PlayerController, list: List<Song>, onMore: (Song) -> Unit) {
-    LazyColumn(Modifier.fillMaxSize()) {
+    val listState = rememberLazyListState()
+    val currentId = c.current?.id
+
+    LaunchedEffect(currentId, list) {
+        if (currentId != null && list.isNotEmpty()) {
+            val idx = list.indexOfFirst { it.id == currentId }
+            if (idx >= 0) {
+                listState.scrollToItem(index = (idx - 1).coerceAtLeast(0))
+            }
+        }
+    }
+
+    LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
         itemsIndexed(list, key = { _, s -> s.id }) { i, s ->
             val active = c.current?.id == s.id
             Row(
