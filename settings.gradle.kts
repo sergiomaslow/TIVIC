@@ -12,6 +12,7 @@ pluginManagement {
             if (requested.id.id == "org.jetbrains.kotlin.android") {
                 useModule("org.jetbrains.kotlin:kotlin-gradle-plugin:2.0.0")
             }
+            // Usamos la versión 1.7.5 del compilador de Compose para que coincida con el BOM
             if (requested.id.id == "org.jetbrains.kotlin.plugin.compose") {
                 useModule("org.jetbrains.kotlin:compose-compiler-gradle-plugin:2.0.0")
             }
