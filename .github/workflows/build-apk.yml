@@ -34,8 +34,8 @@ jobs:
             convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
           fi
 
-      - name: 4. Ejecutar script de mejoras
-        run: python3 fix_tivic.py
+      - name: 4. Ejecutar script de mejoras (opcional)
+        run: python3 fix_tivic.py || true   # si no existe, no falla
 
       - name: 5. Crear settings.gradle.kts si no existe
         run: |
@@ -49,7 +49,12 @@ jobs:
           gradle-version: '8.9'
 
       - name: 7. Compilar APK
-        run: gradle assembleDebug
+        run: |
+          echo "Limpando caché Gradle..."
+          ./gradlew clean --quiet
+          
+          echo "Compilando APK..."
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: 8. Subir APK
         uses: actions/upload-artifact@v4
