@@ -19,6 +19,7 @@ android {
     buildTypes {
         release {
             isMinifyEnabled = false
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }
 
@@ -51,4 +52,15 @@ dependencies {
     implementation("androidx.activity:activity-compose:1.9.3")
     implementation("androidx.lifecycle:lifecycle-runtime-compose:2.8.7")
     implementation("androidx.core:core-ktx:1.15.0")
-}   
+
+    // 🔥 Módulos que faltaban (la causa del error)
+    implementation("androidx.compose.ui:ui-graphics-android:1.7.5")
+    implementation("androidx.compose.ui:ui-text-android:1.7.5")
+    implementation("androidx.compose.ui:ui-unit-android:1.7.5")
+    implementation("androidx.compose.ui:ui-graphics:1.7.5")
+    implementation("androidx.compose.ui:ui-text:1.7.5")
+    implementation("androidx.compose.ui:ui-util:1.7.5")
+    implementation("androidx.compose.foundation:foundation-layout:1.7.5")
+    implementation("androidx.compose.material:material-ripple-android:1.7.5")
+    implementation("androidx.compose.material3:material3-ripple-android:1.7.5")
+}
