@@ -10,54 +10,53 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: 1. Descargar archivos
+      - name: Descargar archivos
         uses: actions/checkout@v4
 
-      - name: 2. Configurar Java 17
+      - name: Configurar Java 17
         uses: actions/setup-java@v4
         with:
           distribution: 'temurin'
           java-version: '17'
 
-      - name: 3. Mover archivos a sus carpetas
+      - name: Mover archivos a sus carpetas
         run: |
-          mkdir -p app/src/main/java/mx/carrusel/sonoro app/src/main/res/{values,drawable,xml,layout,mipmap-xxxhdpi}
+          mkdir -p app/src/main/java/mx/carrusel/sonoro
+          mkdir -p app/src/main/res/{values,drawable,xml,layout,mipmap-xxxhdpi}
           mv *.kt app/src/main/java/mx/carrusel/sonoro/ 2>/dev/null || true
           mv AndroidManifest.xml app/src/main/ 2>/dev/null || true
           mv app-build.gradle.kts app/build.gradle.kts 2>/dev/null || true
           mv strings.xml colors.xml themes.xml styles.xml app/src/main/res/values/ 2>/dev/null || true
           mv automotive_app_desc.xml widget_info.xml app/src/main/res/xml/ 2>/dev/null || true
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
-          mv *.xml app/src/main/res/drawable/ 2>/dev/null || true
+          mv ic_*.xml bg_*.xml shape_*.xml app/src/main/res/drawable/ 2>/dev/null || true
 
           if [ -f image_tivic.jpg ]; then
-            convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png 2>/dev/null || cp image_tivic.jpg app/src/main/res/mipmap-xxxhdpi/ic_launcher.jpg
+            convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
           fi
 
-      - name: 4. Ejecutar script de mejoras (opcional)
-        run: python3 fix_tivic.py || true   # si no existe, no falla
+      - name: Crear wrapper si no existe
+        run: |
+          if [ ! -f gradlew ]; then
+            gradle wrapper --gradle-version 8.9
+          fi
 
-      - name: 5. Crear settings.gradle.kts si no existe
+      - name: Ejecutar script de mejoras
+        run: python3 fix_tivic.py || true
+
+      - name: Crear settings.gradle.kts si no existe
         run: |
           if [ ! -f settings.gradle.kts ]; then
             printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
           fi
 
-      - name: 6. Configurar Gradle
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.9'
-
-      - name: 7. Compilar APK
+      - name: Compilar APK
         run: |
-          echo "Limpando caché Gradle..."
-          ./gradlew clean --quiet
-          
-          echo "Compilando APK..."
-          ./gradlew assembleDebug --no-daemon --stacktrace
+          chmod +x gradlew
+          ./gradlew clean assembleDebug --no-daemon --stacktrace
 
-      - name: 8. Subir APK
+      - name: Subir APK
         uses: actions/upload-artifact@v4
         with:
           name: TIVIC-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: app/build/outputs/apk/debug/app-debug.apk   
