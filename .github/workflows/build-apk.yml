@@ -11,10 +11,10 @@ jobs:
 
     steps:
       - name: Descargar archivos
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Configurar Java 17
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           distribution: 'temurin'
           java-version: '17'
@@ -30,10 +30,6 @@ jobs:
           mv automotive_app_desc.xml widget_info.xml app/src/main/res/xml/ 2>/dev/null || true
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
           mv ic_*.xml bg_*.xml shape_*.xml app/src/main/res/drawable/ 2>/dev/null || true
-
-          if [ -f image_tivic.jpg ]; then
-            convert image_tivic.jpg -resize 512x512\! app/src/main/res/mipmap-xxxhdpi/ic_launcher.png
-          fi
 
       - name: Crear wrapper si no existe
         run: |
