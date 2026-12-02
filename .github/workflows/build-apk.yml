@@ -29,7 +29,7 @@ jobs:
           mv strings.xml colors.xml themes.xml styles.xml app/src/main/res/values/ 2>/dev/null || true
           mv automotive_app_desc.xml widget_info.xml app/src/main/res/xml/ 2>/dev/null || true
           mv widget.xml activity_*.xml layout_*.xml app/src/main/res/layout/ 2>/dev/null || true
-          mv ic_*.xml bg_*.xml shape_*.xml app/src/main/res/drawable/ 2>/dev/null || true
+          mv ic_*.xml bg_*.xml shape_*.xml widget_*.xml app/src/main/res/drawable/ 2>/dev/null || true
           mv ic_launcher.png app/src/main/res/mipmap-xxxhdpi/ 2>/dev/null || true
 
       - name: Crear wrapper si no existe
@@ -44,16 +44,4 @@ jobs:
       - name: Crear settings.gradle.kts si no existe
         run: |
           if [ ! -f settings.gradle.kts ]; then
-            printf 'pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }\ndependencyResolutionManagement { repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS); repositories { google(); mavenCentral() } }\nrootProject.name = "TIVIC"\ninclude(":app")\n' > settings.gradle.kts
-          fi
-
-      - name: Compilar APK
-        run: |
-          chmod +x gradlew
-          ./gradlew clean assembleDebug --no-daemon --stacktrace
-
-      - name: Subir APK
-        uses: actions/upload-artifact@v4
-        with:
-          name: TIVIC-APK
-          path: app/build/outputs/apk/debug/app-debug.apk   
+            print   
