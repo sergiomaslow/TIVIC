@@ -32,7 +32,6 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var seekValue by remember { mutableFloatStateOf(0f) }
     var dragAmount by remember { mutableFloatStateOf(0f) }
 
-    // Estado reactivo
     var s by remember { mutableStateOf(c.current) }
     var position by remember { mutableLongStateOf(c.position) }
     var playing by remember { mutableStateOf(c.playing) }
