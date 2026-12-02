@@ -1,5 +1,6 @@
 package mx.carrusel.sonoro
 
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -40,25 +41,15 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var duration by remember { mutableLongStateOf(c.duration) }
 
     LaunchedEffect(c) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(p: Boolean) { playing = p }
-            override fun onMediaItemTransition(i: androidx.media3.common.MediaItem?, r: Int) {
-                s = c.current
-                duration = c.duration
-                position = c.position
-            }
-            override fun onPlaybackStateChanged(state: Int) {
-                if (state == Player.STATE_READY) {
-                    duration = c.duration
-                    s = c.current
-                }
-            }
-            override fun onShuffleModeEnabledChanged(enabled: Boolean) { shuffle = enabled }
-            override fun onRepeatModeChanged(mode: Int) { repeat = mode }
+        while (true) {
+            delay(50)
+            s = c.current
+            position = c.position
+            playing = c.playing
+            shuffle = c.shuffle
+            repeat = c.repeat
+            duration = c.duration
         }
-        c.player.addListener(listener)
-        snapshotFlow { c.position }.collect { position = it }
-        DisposableEffect(c) { onDispose { c.player.removeListener(listener) } }
     }
 
     Column(
