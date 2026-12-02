@@ -7,18 +7,8 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.FormatListBulleted
-import androidx.compose.material.icons.filled.Lyrics
-import androidx.compose.material.icons.filled.Repeat
-import androidx.compose.material.icons.filled.RepeatOne
-import androidx.compose.material.icons.filled.Shuffle
-import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
-import androidx.compose.material3.Text
+import androidx.compose.material.icons.filled.*
+import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -40,8 +30,37 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
     var panel by remember { mutableIntStateOf(0) }
     var seeking by remember { mutableStateOf(false) }
     var seekValue by remember { mutableFloatStateOf(0f) }
-    val s = c.current
     var dragAmount by remember { mutableFloatStateOf(0f) }
+
+    // Estado reactivo
+    var s by remember { mutableStateOf(c.current) }
+    var position by remember { mutableLongStateOf(c.position) }
+    var playing by remember { mutableStateOf(c.playing) }
+    var shuffle by remember { mutableStateOf(c.shuffle) }
+    var repeat by remember { mutableIntStateOf(c.repeat) }
+    var duration by remember { mutableLongStateOf(c.duration) }
+
+    LaunchedEffect(c) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(p: Boolean) { playing = p }
+            override fun onMediaItemTransition(i: androidx.media3.common.MediaItem?, r: Int) {
+                s = c.current
+                duration = c.duration
+                position = c.position
+            }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) {
+                    duration = c.duration
+                    s = c.current
+                }
+            }
+            override fun onShuffleModeEnabledChanged(enabled: Boolean) { shuffle = enabled }
+            override fun onRepeatModeChanged(mode: Int) { repeat = mode }
+        }
+        c.player.addListener(listener)
+        snapshotFlow { c.position }.collect { position = it }
+        DisposableEffect(c) { onDispose { c.player.removeListener(listener) } }
+    }
 
     Column(
         Modifier
@@ -82,9 +101,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             verticalArrangement = Arrangement.SpaceEvenly
         ) {
             Box(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(top = 6.dp),
+                Modifier.fillMaxWidth().padding(top = 6.dp),
                 contentAlignment = Alignment.Center
             ) {
                 when (panel) {
@@ -111,6 +128,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                                             else if (dragAmount < -150f) c.next()
                                             dragAmount = 0f
                                         },
+                                        onDragCancel = { dragAmount = 0f },
                                         onHorizontalDrag = { change, drag ->
                                             change.consume()
                                             dragAmount += drag
@@ -132,38 +150,28 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                 Text(
                     s?.title ?: "Nada en reproducción",
                     style = TextStyle(color = Palette.Text, fontSize = 22.sp, fontWeight = FontWeight.Bold),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
                 )
                 Spacer(Modifier.height(3.dp))
                 Text(
                     s?.artist ?: "Artista desconocido",
                     style = TextStyle(color = Palette.Muted, fontSize = 13.sp, fontWeight = FontWeight.Medium),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    textAlign = TextAlign.Center
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center
                 )
 
                 Spacer(Modifier.height(22.dp))
-                val total = if (c.duration > 0) c.duration.toFloat() else 1f
-                val shown = if (seeking) seekValue else (c.position.toFloat() / total).coerceIn(0f, 1f)
+                val total = if (duration > 0) duration.toFloat() else 1f
+                val shown = if (seeking) seekValue else (position.toFloat() / total).coerceIn(0f, 1f)
                 Slider(
                     value = shown,
-                    onValueChange = {
-                        seeking = true
-                        seekValue = it
-                    },
+                    onValueChange = { seeking = true; seekValue = it },
                     onValueChangeFinished = {
                         c.seek((seekValue * total).toLong())
                         seeking = false
                     },
                     thumb = {
                         Box(
-                            Modifier
-                                .size(11.dp)
-                                .clip(CircleShape)
-                                .background(Palette.Accent)
+                            Modifier.size(11.dp).clip(CircleShape).background(Palette.Accent)
                         )
                     },
                     track = { sliderState ->
@@ -176,20 +184,18 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                             )
                         )
                     },
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(20.dp)
+                    modifier = Modifier.fillMaxWidth().height(20.dp)
                 )
                 Row(
                     Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        formatTime(if (seeking) (seekValue * total).toLong() else c.position),
+                        formatTime(if (seeking) (seekValue * total).toLong() else position),
                         style = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     )
                     Text(
-                        formatTime(c.duration),
+                        formatTime(duration),
                         style = TextStyle(color = Palette.Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
                     )
                 }
@@ -201,54 +207,37 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable { c.toggleShuffle() },
+                        Modifier.size(40.dp).clip(CircleShape).clickable { c.toggleShuffle() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            Icons.Default.Shuffle,
-                            contentDescription = "Shuffle",
-                            tint = if (c.shuffle) Palette.Accent else Palette.Muted,
+                            Icons.Default.Shuffle, contentDescription = "Shuffle",
+                            tint = if (shuffle) Palette.Accent else Palette.Muted,
                             modifier = Modifier.size(19.dp)
                         )
                     }
                     Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .clickable { c.previous() },
+                        Modifier.size(44.dp).clip(CircleShape).clickable { c.previous() },
                         contentAlignment = Alignment.Center
                     ) {
                         GlyphIcon(Glyph.Prev, 22.dp, Palette.Text)
                     }
                     Box(
-                        Modifier
-                            .size(64.dp)
-                            .clip(CircleShape)
-                            .background(Palette.Accent)
-                            .clickable { c.toggle() },
+                        Modifier.size(64.dp).clip(CircleShape).background(Palette.Accent).clickable { c.toggle() },
                         contentAlignment = Alignment.Center
                     ) {
-                        GlyphIcon(if (c.playing) Glyph.Pause else Glyph.Play, 30.dp, Color.White)
+                        GlyphIcon(if (playing) Glyph.Pause else Glyph.Play, 30.dp, Color.White)
                     }
                     Box(
-                        Modifier
-                            .size(44.dp)
-                            .clip(CircleShape)
-                            .clickable { c.next() },
+                        Modifier.size(44.dp).clip(CircleShape).clickable { c.next() },
                         contentAlignment = Alignment.Center
                     ) {
                         GlyphIcon(Glyph.Next, 22.dp, Palette.Text)
                     }
-                    val repOn = c.repeat != Player.REPEAT_MODE_OFF
-                    val isOne = repOn && c.repeat == Player.REPEAT_MODE_ONE
+                    val repOn = repeat != Player.REPEAT_MODE_OFF
+                    val isOne = repOn && repeat == Player.REPEAT_MODE_ONE
                     Box(
-                        Modifier
-                            .size(40.dp)
-                            .clip(CircleShape)
-                            .clickable { c.cycleRepeat() },
+                        Modifier.size(40.dp).clip(CircleShape).clickable { c.cycleRepeat() },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -262,42 +251,28 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
             }
 
             Row(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 4.dp),
+                Modifier.fillMaxWidth().padding(bottom = 4.dp),
                 horizontalArrangement = Arrangement.SpaceEvenly
             ) {
                 PanelBtn("COLA", "QUEUE", panel == 1, { panel = if (panel == 1) 0 else 1 }) {
-                    Icon(
-                        Icons.Default.FormatListBulleted,
-                        contentDescription = null,
+                    Icon(Icons.Default.FormatListBulleted, contentDescription = null,
                         tint = if (panel == 1) Palette.Accent else Palette.Muted,
-                        modifier = Modifier.size(18.dp)
-                    )
+                        modifier = Modifier.size(18.dp))
                 }
                 PanelBtn("LETRA", "LYRICS", panel == 2, { panel = if (panel == 2) 0 else 2 }) {
-                    Icon(
-                        Icons.Default.Lyrics,
-                        contentDescription = null,
+                    Icon(Icons.Default.Lyrics, contentDescription = null,
                         tint = if (panel == 2) Palette.Accent else Palette.Muted,
-                        modifier = Modifier.size(18.dp)
-                    )
+                        modifier = Modifier.size(18.dp))
                 }
                 PanelBtn("EQ", "EQ", panel == 3, { panel = if (panel == 3) 0 else 3 }) {
-                    Icon(
-                        Icons.Default.Tune,
-                        contentDescription = null,
+                    Icon(Icons.Default.Tune, contentDescription = null,
                         tint = if (panel == 3) Palette.Accent else Palette.Muted,
-                        modifier = Modifier.size(18.dp)
-                    )
+                        modifier = Modifier.size(18.dp))
                 }
                 PanelBtn("TEMPORIZADOR", "SLEEP", panel == 4, { panel = if (panel == 4) 0 else 4 }) {
-                    Icon(
-                        Icons.Default.Timer,
-                        contentDescription = null,
+                    Icon(Icons.Default.Timer, contentDescription = null,
                         tint = if (panel == 4) Palette.Accent else Palette.Muted,
-                        modifier = Modifier.size(18.dp)
-                    )
+                        modifier = Modifier.size(18.dp))
                 }
             }
         }
@@ -306,9 +281,7 @@ fun PlayerScreen(c: PlayerController, onClose: () -> Unit) {
 
 @Composable
 private fun PanelBtn(
-    es: String,
-    en: String,
-    active: Boolean,
+    es: String, en: String, active: Boolean,
     onClick: () -> Unit,
     content: @Composable () -> Unit
 ) {
@@ -317,24 +290,19 @@ private fun PanelBtn(
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Box(
-            Modifier
-                .size(28.dp)
-                .background(
-                    if (active) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent,
-                    CircleShape
-                ),
+            Modifier.size(28.dp).background(
+                if (active) Palette.Accent.copy(alpha = 0.2f) else Color.Transparent,
+                CircleShape
+            ),
             contentAlignment = Alignment.Center
-        ) {
-            content()
-        }
+        ) { content() }
         Spacer(Modifier.height(6.dp))
         Text(
             AppPrefs.tr(es, en),
             style = TextStyle(
                 color = if (active) Palette.Accent else Palette.Muted,
-                fontSize = 9.sp,
-                fontWeight = FontWeight.Bold
+                fontSize = 9.sp, fontWeight = FontWeight.Bold
             )
         )
     }
-}
+}   
